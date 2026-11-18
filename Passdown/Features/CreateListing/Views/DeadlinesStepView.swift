@@ -5,14 +5,18 @@ struct DeadlinesStepView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.lg) {
-            CreateStepHeader(title: "When does it need to go?", subtitle: "After this time the listing comes down on its own.")
+            CreateStepHeader(title: "Where and when?", subtitle: "Pick a public spot for pickup. After the deadline the listing comes down on its own.")
+            SectionLabel("Pickup spot")
+            PickupSpotList(areas: viewModel.campus?.areas ?? [], selection: $viewModel.draft.pickupAreaID)
+            SectionLabel("Deadlines")
             if let availableUntil = Binding($viewModel.draft.availableUntil) {
                 DeadlinePicker(title: "Available until", selection: availableUntil, earliest: viewModel.earliestDeadline)
             }
             if viewModel.showsBidDeadline, let bidDeadline = Binding($viewModel.draft.bidDeadline) {
                 DeadlinePicker(title: "Stop accepting bids", selection: bidDeadline, earliest: viewModel.earliestDeadline)
             }
-            ForEach(viewModel.errors(for: .deadlines), id: \.self) { error in
+            // A missing spot only keeps Publish disabled; the list above already asks for it.
+            ForEach(viewModel.errors(for: .deadlines).filter { $0 != .missingPickupSpot }, id: \.self) { error in
                 FieldErrorText(error: error)
             }
             Text("Times are in campus time (\(viewModel.campusTimeZoneLabel)).")
@@ -21,6 +25,25 @@ struct DeadlinesStepView: View {
         }
         // Pickers show campus time, not device time; the stored values stay absolute instants.
         .environment(\.timeZone, viewModel.campusTimeZone)
+    }
+}
+
+private struct PickupSpotList: View {
+    let areas: [CampusArea]
+    @Binding var selection: UUID?
+
+    var body: some View {
+        if areas.isEmpty {
+            ProgressView().frame(maxWidth: .infinity)
+        } else {
+            VStack(spacing: Spacing.xs) {
+                ForEach(areas) { area in
+                    SelectableRow(title: Text(verbatim: area.name), systemImage: "mappin.and.ellipse", isSelected: selection == area.id) {
+                        selection = area.id
+                    }
+                }
+            }
+        }
     }
 }
 
