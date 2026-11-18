@@ -1,0 +1,182 @@
+import Foundation
+
+enum DummyBackendError: LocalizedError {
+    case notSignedIn, notFound
+
+    var errorDescription: String? {
+        switch self {
+        case .notSignedIn: String(localized: "Please sign in again.")
+        case .notFound: String(localized: "That isn't available anymore.")
+        }
+    }
+}
+
+/// An in-memory stand-in for the whole Supabase backend, used when `USE_DUMMY_DATA = YES`.
+/// Every service shares this one actor, so what one screen changes the others see.
+/// Each service lives in its own `DummyBackend+<Service>.swift` extension.
+actor DummyBackend {
+    var campus: Campus
+    var profiles: [UUID: Profile]
+    var emails: [String: UUID]
+    var phones: [String: UUID]
+    var listings: [Listing]
+    var photoURLs: [String: URL]
+    var offers: [Offer]
+    var chats: [Chat]
+    var messages: [Message]
+    /// Open message streams by chat, so a sent message reaches every screen showing that chat.
+    var messageListeners: [UUID: [UUID: AsyncThrowingStream<Message, Error>.Continuation]] = [:]
+    /// Chats where the other person has already sent their one canned reply this launch.
+    var repliedChatIDs: Set<UUID> = []
+    var meetupSpots: [MeetupSpot]
+    var meetups: [Meetup] = []
+    var ratings: [Rating]
+    var reports: [ReportDraft] = []
+    /// Blocker to blocked. A block hides both people from each other everywhere.
+    var blocks: [UUID: Set<UUID>] = [:]
+    /// Exchanges completed before the seeded story, so seeded ratings have counts to match.
+    var priorExchangeCounts: [UUID: Int]
+    var savedSearches: [SavedSearch]
+    var deletedUserIDs: Set<UUID> = []
+    var currentUserID: UUID?
+
+    init(seed: DummySeed = .make()) {
+        campus = seed.campus
+        profiles = Dictionary(uniqueKeysWithValues: seed.profiles.map { ($0.id, $0) })
+        emails = seed.emails
+        phones = seed.phones
+        listings = seed.listings
+        photoURLs = seed.photoURLs
+        offers = seed.offers
+        chats = seed.chats
+        meetupSpots = seed.meetupSpots
+        ratings = seed.ratings
+        priorExchangeCounts = seed.priorExchangeCounts
+        savedSearches = seed.savedSearches
+        messages = seed.messages
+        currentUserID = seed.signedInUserID
+    }
+
+    func requireCurrentUser() throws -> Profile {
+        guard let currentUserID, let profile = profiles[currentUserID] else { throw DummyBackendError.notSignedIn }
+        return profile
+    }
+
+    func summary(of userID: UUID) -> UserSummary? {
+        guard var summary = profiles[userID].map(UserSummary.init) else { return nil }
+        summary.rating = averageRating(for: userID).average
+        return summary
+    }
+
+    func listingIndex(_ id: UUID) throws -> Int {
+        guard let index = listings.firstIndex(where: { $0.id == id }) else { throw DummyBackendError.notFound }
+        return index
+    }
+
+    func feedListing(_ listing: Listing) -> FeedListing? {
+        guard let seller = summary(of: listing.ownerID) else { return nil }
+        return FeedListing(
+            listing: listing,
+            seller: seller,
+            coverPhotoURL: listing.coverPhotoPath.flatMap { photoURLs[$0] },
+            responseCount: pendingCount(on: listing.id)
+        )
+    }
+}
+
+// MARK: - Auth and profile
+
+extension DummyBackend: AuthServiceProtocol {
+    func sendEmailCode(to email: String) async throws {
+        // Any school address works for now, not just the seeded campus's domain.
+        let domain = email.lowercased().split(separator: "@").last.map(String.init) ?? ""
+        guard email.contains("@"), domain.hasSuffix(".edu"), domain.count > ".edu".count else { throw AuthError.domainNotAllowed }
+    }
+
+    /// Any 6-digit code works. A seeded email signs in as that person; a new one goes to profile setup.
+    func verifyEmailCode(email: String, code: String) async throws -> Profile? {
+        let userID = emails[email] ?? UUID()
+        emails[email] = userID
+        currentUserID = userID
+        return profiles[userID]
+    }
+
+    func currentSession() async -> AuthSession? {
+        guard let currentUserID else { return nil }
+        return AuthSession(userID: currentUserID, email: emails.first { $0.value == currentUserID }?.key)
+    }
+
+    func signOut() async throws {
+        currentUserID = nil
+    }
+}
+
+extension DummyBackend: ProfileServiceProtocol {
+    func currentProfile() async throws -> Profile? {
+        currentUserID.flatMap { profiles[$0] }
+    }
+
+    func completeProfile(firstName: String, lastInitial: String, classYear: Int?) async throws -> Profile {
+        guard let currentUserID else { throw DummyBackendError.notSignedIn }
+        let profile = Profile(
+            id: currentUserID,
+            campusID: campus.id,
+            role: .student,
+            firstName: firstName,
+            lastInitial: lastInitial,
+            classYear: classYear,
+            verification: .student
+        )
+        profiles[currentUserID] = profile
+        return profile
+    }
+}
+
+// MARK: - Listings and campus
+
+extension DummyBackend: ListingServiceProtocol {
+    func createListing(_ draft: ListingDraft) async throws -> Listing {
+        let owner = try requireCurrentUser()
+        guard owner.role == .student else { throw CommunityError.studentsOnly }
+        var listing = Listing(draft: draft, ownerID: owner.id, campusID: campus.id)
+        listing.visibility = draft.visibility ?? .campusOnly
+        listings.insert(listing, at: 0)
+        countNewMatches(for: listing)
+        return listing
+    }
+
+    func updateListing(_ draft: ListingDraft) async throws -> Listing {
+        let index = try listingIndex(draft.listingID)
+        let existing = listings[index]
+        var updated = Listing(draft: draft, ownerID: existing.ownerID, campusID: existing.campusID, createdAt: existing.createdAt)
+        updated.visibility = draft.visibility ?? existing.visibility
+        updated.status = existing.status
+        listings[index] = updated
+        return updated
+    }
+
+    func myListings() async throws -> [Listing] {
+        let owner = try requireCurrentUser()
+        return listings.filter { $0.ownerID == owner.id }.sorted { $0.createdAt > $1.createdAt }
+    }
+
+    func uploadPhoto(_ data: Data, listingID: UUID) async throws -> String {
+        let owner = try requireCurrentUser()
+        let fileName = "\(UUID().uuidString.lowercased()).jpg"
+        let file = URL.temporaryDirectory.appending(path: fileName)
+        try data.write(to: file)
+        let path = "\(owner.id.uuidString.lowercased())/\(listingID.uuidString.lowercased())/\(fileName)"
+        photoURLs[path] = file
+        return path
+    }
+
+    func photoURLs(for storagePaths: [String]) async throws -> [String: URL] {
+        photoURLs.filter { storagePaths.contains($0.key) }
+    }
+}
+
+extension DummyBackend: CampusServiceProtocol {
+    func currentCampus() async throws -> Campus {
+        campus
+    }
+}
