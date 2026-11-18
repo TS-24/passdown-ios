@@ -5,7 +5,6 @@ struct MainTabView: View {
     @Environment(NavigationRouter.self) private var router
     @State private var selectedTab: AppTab = .discover
     @State private var listingEditor: ListingEditorRoute?
-    @State private var myListingsRefreshID = UUID()
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -21,10 +20,10 @@ struct MainTabView: View {
                 }
             }
         }
-        // Create is a tab button that opens a full-screen flow. TabView keeps its own selection
+        // Add is a tab button that opens the full-screen listing flow. TabView keeps its own selection
         // if a binding refuses the change, so the tab is switched back explicitly.
         .onChange(of: selectedTab) { previousTab, newTab in
-            guard newTab == .create else { return }
+            guard newTab == .add else { return }
             selectedTab = previousTab
             listingEditor = .new
         }
@@ -39,8 +38,7 @@ struct MainTabView: View {
                 CreateListingView(viewModel: Self.makeCreateListingViewModel(ownerID: ownerID, editing: route.listing)) { listing in
                     listingEditor = nil
                     guard listing != nil else { return }
-                    myListingsRefreshID = UUID()
-                    selectedTab = .myListings
+                    selectedTab = .discover
                     Task { await AppServices.shared.notifications.requestAuthorizationIfNeeded() }
                 }
             }
@@ -59,30 +57,17 @@ struct MainTabView: View {
                     onCreate: { listingEditor = .new }
                 )
             }
-        case .activity:
-            if let viewer = session.profile {
-                ActivityView(viewModel: ActivityViewModel(offerService: AppServices.shared.offers, chatService: AppServices.shared.chats), viewer: viewer, services: AppServices.shared)
-            }
-        case .myListings:
-            if let viewer = session.profile {
-                MyListingsView(
-                    viewModel: MyListingsViewModel(listingService: AppServices.shared.listing, offerService: AppServices.shared.offers),
-                    viewer: viewer,
-                    services: AppServices.shared,
-                    refreshID: myListingsRefreshID,
-                    onCreate: { listingEditor = .new }
-                )
-            }
         case .profile:
             if let viewer = session.profile {
                 ProfileView(
                     viewModel: ProfileViewModel(user: UserSummary(viewer), profileService: AppServices.shared.publicProfiles, safetyService: AppServices.shared.safety, savedSearchService: AppServices.shared.savedSearches),
                     viewer: viewer,
-                    services: AppServices.shared
+                    services: AppServices.shared,
+                    onCreate: { listingEditor = .new }
                 )
             }
-        case .create:
-            // Create opens a full-screen flow instead of showing a tab (see onChange above).
+        case .add:
+            // Add opens a full-screen flow instead of showing a tab (see onChange above).
             EmptyView()
         }
     }
