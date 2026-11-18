@@ -18,6 +18,7 @@ actor MockOfferService: OfferServiceProtocol {
     func withdrawListing(id: UUID) async throws {}
     func sentOffers() async throws -> [OfferSummary] { sent }
     func receivedOffersByListing() async throws -> [ReceivedListing] { received }
+    func receivedOffers() async throws -> [OfferSummary] { [] }
     func offers(forListing listingID: UUID) async throws -> [OfferSummary] { [] }
 
     func markPassedDown(listingID: UUID) async throws -> PassedDownResult {
