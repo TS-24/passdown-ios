@@ -5,56 +5,48 @@ struct SentOfferRoute: Hashable {
     let offerID: UUID
 }
 
-/// Offers I sent, offers on my listings, and chats.
+/// Offers I sent, offers on my listings, and chats. Pushed from Profile, whose stack registers the listing destinations.
 struct ActivityView: View {
     @StateObject private var viewModel: ActivityViewModel
-    @Environment(NavigationRouter.self) private var router
-    @State private var path = NavigationPath()
-    private let viewer: Profile
-    private let services: AppServices
+    @State private var linkedOffer: SentOfferRoute?
+    /// `.task` runs again after popping back, so the link opens only once.
+    @State private var didOpenLink = false
+    private let linkedOfferID: UUID?
 
-    init(viewModel: @autoclosure @escaping () -> ActivityViewModel, viewer: Profile, services: AppServices) {
+    /// `linkedOfferID` opens that sent offer right away, for a notification or link.
+    init(viewModel: @autoclosure @escaping () -> ActivityViewModel, linkedOfferID: UUID? = nil) {
         _viewModel = StateObject(wrappedValue: viewModel())
-        self.viewer = viewer
-        self.services = services
+        self.linkedOfferID = linkedOfferID
     }
 
     var body: some View {
-        NavigationStack(path: $path) {
-            VStack(spacing: Spacing.sm) {
-                Picker(selection: $viewModel.segment) {
-                    Text("Sent").tag(ActivityViewModel.Segment.sent)
-                    Text("Received").tag(ActivityViewModel.Segment.received)
-                    Text("Chats").tag(ActivityViewModel.Segment.chats)
-                } label: {
-                    Text("Show")
-                }
-                .pickerStyle(.segmented)
-                .padding(.horizontal, Spacing.md)
-                ActivityContent(viewModel: viewModel)
-                    .frame(maxHeight: .infinity)
+        VStack(spacing: Spacing.sm) {
+            Picker(selection: $viewModel.segment) {
+                Text("Sent").tag(ActivityViewModel.Segment.sent)
+                Text("Received").tag(ActivityViewModel.Segment.received)
+                Text("Chats").tag(ActivityViewModel.Segment.chats)
+            } label: {
+                Text("Show")
             }
-            .background(Color.canvas)
-            .navigationTitle(Text(AppTab.activity.title))
-            .listingDestinations(viewer: viewer, services: services)
-            .navigationDestination(for: SentOfferRoute.self) { route in
-                SentOfferDetailView(offerID: route.offerID, viewModel: viewModel)
-            }
-            .task { await viewModel.load() }
-            .onChange(of: router.pendingRoute, initial: true) { _, route in
-                guard let route, route.tab == .activity, let linked = router.consume() else { return }
-                open(linked)
-            }
+            .pickerStyle(.segmented)
+            .padding(.horizontal, Spacing.md)
+            ActivityContent(viewModel: viewModel)
+                .frame(maxHeight: .infinity)
         }
-    }
-
-    private func open(_ route: Route) {
-        path = NavigationPath()
-        if case .offerDetail(let offerID) = route {
+        .background(Color.canvas)
+        .navigationTitle(Text("Activity"))
+        .navigationDestination(for: SentOfferRoute.self) { route in
+            SentOfferDetailView(offerID: route.offerID, viewModel: viewModel)
+        }
+        .navigationDestination(item: $linkedOffer) { route in
+            SentOfferDetailView(offerID: route.offerID, viewModel: viewModel)
+        }
+        .task {
+            await viewModel.load()
+            guard let linkedOfferID, !didOpenLink else { return }
+            didOpenLink = true
             viewModel.segment = .sent
-            path.append(SentOfferRoute(offerID: offerID))
-        } else {
-            path.append(route)
+            linkedOffer = SentOfferRoute(offerID: linkedOfferID)
         }
     }
 }
@@ -188,8 +180,10 @@ extension ActivityViewModel.SentFilter {
 @MainActor
 private func previewActivity() -> some View {
     let services = AppServices.dummy()
-    return ActivityView(viewModel: ActivityViewModel(offerService: services.offers, chatService: services.chats), viewer: PreviewData.jordan, services: services)
-        .environment(NavigationRouter())
+    return NavigationStack {
+        ActivityView(viewModel: ActivityViewModel(offerService: services.offers, chatService: services.chats))
+            .listingDestinations(viewer: PreviewData.jordan, services: services)
+    }
 }
 
 #Preview("Light") { previewActivity() }
