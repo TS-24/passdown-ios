@@ -43,3 +43,28 @@ class DummyDataUITestCase: XCTestCase {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
     }
 }
+
+extension XCUIApplication {
+    /// My listings and Activity have no tab; they sit one tap inside Profile.
+    @MainActor
+    func openFromProfile(_ title: String) {
+        showProfile()
+        let row = buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Profile has no \(title) row")
+        row.tap()
+        XCTAssertTrue(navigationBars[title].waitForExistence(timeout: 5), "\(title) didn't open")
+    }
+
+    /// The Profile tab at its root, backing out of anything pushed inside it.
+    @MainActor
+    func showProfile() {
+        let profileTab = tabBars.buttons["Profile"]
+        XCTAssertTrue(profileTab.waitForExistence(timeout: 10))
+        profileTab.tap()
+        for _ in 0..<Self.maxBackTaps where !navigationBars["Profile"].waitForExistence(timeout: 1) {
+            navigationBars.buttons.firstMatch.tap()
+        }
+    }
+
+    private static let maxBackTaps = 4
+}
