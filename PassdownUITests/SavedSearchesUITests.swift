@@ -20,10 +20,7 @@ final class SavedSearchesUITests: DummyDataUITestCase {
     @MainActor
     func testSaveSearchFromResults() throws {
         let app = launchApp()
-        let search = app.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 10))
-        search.tap()
-        search.typeText("desk lamp\n")
+        describeAndSearch(app, "desk lamp")
         let save = app.buttons["Save search"]
         XCTAssertTrue(save.waitForExistence(timeout: 5))
         save.tap()
