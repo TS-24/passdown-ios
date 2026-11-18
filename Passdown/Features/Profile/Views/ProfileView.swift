@@ -34,7 +34,7 @@ struct ProfileView: View {
                         }
                     }
                     NavigationLink(value: ProfileRoute.activity()) {
-                        SettingsRow(systemImage: "arrow.triangle.2.circlepath", title: "Activity", subtitle: "Offers, chats, and pickups")
+                        SettingsRow(systemImage: "arrow.triangle.2.circlepath", title: "Activity", subtitle: activitySubtitle)
                     }
                 }
                 if !viewModel.exchangesToRate.isEmpty {
@@ -109,6 +109,11 @@ struct ProfileView: View {
 }
 
 extension ProfileView {
+    private var activitySubtitle: Text {
+        let count = viewModel.needsResponseCount
+        return count > 0 ? Text("^[\(count) offer](inflect: true) waiting on you") : Text("Offers, chats, and pickups")
+    }
+
     @ViewBuilder
     private func profileDestination(_ route: ProfileRoute) -> some View {
         switch route {
@@ -120,7 +125,7 @@ extension ProfileView {
                 onCreate: onCreate
             )
         case .activity(let linkedOfferID):
-            ActivityView(viewModel: ActivityViewModel(offerService: services.offers, chatService: services.chats), linkedOfferID: linkedOfferID)
+            ActivityView(viewModel: ActivityViewModel(offerService: services.offers, chatService: services.chats), services: services, linkedOfferID: linkedOfferID)
         }
     }
 
@@ -209,7 +214,7 @@ struct SettingsRow: View {
 @MainActor
 private func previewProfile() -> some View {
     let services = AppServices.dummy()
-    return ProfileView(viewModel: ProfileViewModel(user: UserSummary(PreviewData.jordan), profileService: services.publicProfiles, safetyService: services.safety, savedSearchService: services.savedSearches), viewer: PreviewData.jordan, services: services)
+    return ProfileView(viewModel: ProfileViewModel(user: UserSummary(PreviewData.jordan), profileService: services.publicProfiles, safetyService: services.safety, savedSearchService: services.savedSearches, offerService: services.offers), viewer: PreviewData.jordan, services: services)
         .environment(SessionViewModel(authService: services.auth, profileService: services.profile))
         .environment(NavigationRouter())
 }
