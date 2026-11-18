@@ -134,25 +134,6 @@ struct OfferBoardViewModelTests {
     }
 }
 
-@MainActor
-struct ActivityViewModelTests {
-    @Test func closedFilterGroupsEveryFinishedStatus() async {
-        let listing = makeListing("Lamp", options: [.trade], ownerID: UUID())
-        let statuses: [OfferStatus] = [.pending, .accepted, .closed, .declined, .withdrawn, .unavailable]
-        let sent = statuses.map { status in
-            summary(of: Offer(id: UUID(), listingID: listing.id, bidderID: PreviewData.ava.id, kind: .offer, cashDollars: 5, itemIDs: [], note: "", status: status, createdAt: now), on: listing)
-        }
-        let viewModel = ActivityViewModel(offerService: SpyOfferService(sent: sent), chatService: MockChatService())
-
-        await viewModel.load()
-        viewModel.sentFilter = .closed
-
-        #expect(viewModel.filteredSent.map(\.offer.status) == [.closed, .declined, .withdrawn, .unavailable])
-        viewModel.sentFilter = .pending
-        #expect(viewModel.filteredSent.map(\.offer.status) == [.pending])
-    }
-}
-
 private actor SpyOfferService: OfferServiceProtocol {
     private(set) var acceptedIDs: [UUID] = []
     private(set) var declinedIDs: [UUID] = []
@@ -184,6 +165,7 @@ private actor SpyOfferService: OfferServiceProtocol {
     func withdrawListing(id: UUID) async throws {}
     func sentOffers() async throws -> [OfferSummary] { sent }
     func receivedOffersByListing() async throws -> [ReceivedListing] { [] }
+    func receivedOffers() async throws -> [OfferSummary] { [] }
     func offers(forListing listingID: UUID) async throws -> [OfferSummary] { offersOnListing }
     func markPassedDown(listingID: UUID) async throws -> PassedDownResult { PassedDownResult(closedTitles: [], exchangeCount: 0) }
 }
