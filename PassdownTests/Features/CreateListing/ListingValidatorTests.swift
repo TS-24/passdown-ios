@@ -118,8 +118,13 @@ struct ListingValidatorTests {
         draft.availableUntil = nil
 
         #expect(ListingValidator.validate(draft, now: now) == [
-            .missingPhoto, .missingTitle, .missingCategory, .missingPickupSpot,
-            .missingCondition, .noOptionSelected, .missingAvailableUntil,
+            .missingPhoto, .missingTitle, .missingCategory,
+            .missingCondition, .noOptionSelected, .missingPickupSpot, .missingAvailableUntil,
         ])
+    }
+
+    /// Where and when it goes are asked together on the last step, where the list of spots is on screen.
+    @Test func pickupSpotIsAskedOnTheLastStep() {
+        #expect(ListingValidationError.missingPickupSpot.step == .deadlines)
     }
 }
