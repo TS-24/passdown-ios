@@ -8,13 +8,16 @@ final class AccessibilityAuditUITests: DummyDataUITestCase {
         XCTAssertTrue(app.searchFields.firstMatch.waitForExistence(timeout: 10))
         try audit(app, screen: "Discover")
 
-        for tab in ["Activity", "My listings", "Profile"] {
-            app.tabBars.buttons[tab].tap()
-            XCTAssertTrue(app.navigationBars[tab].waitForExistence(timeout: 5))
-            try audit(app, screen: tab)
+        app.tabBars.buttons["Profile"].tap()
+        XCTAssertTrue(app.navigationBars["Profile"].waitForExistence(timeout: 5))
+        try audit(app, screen: "Profile")
+        for screen in ["Activity", "My listings"] {
+            app.openFromProfile(screen)
+            try audit(app, screen: screen)
+            app.navigationBars[screen].buttons.firstMatch.tap()
         }
 
-        app.tabBars.buttons["Create"].tap()
+        app.tabBars.buttons["Add"].tap()
         XCTAssertTrue(app.navigationBars["New listing"].waitForExistence(timeout: 5))
         try audit(app, screen: "Create")
     }
