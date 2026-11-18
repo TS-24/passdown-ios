@@ -16,10 +16,12 @@ struct ListingCard: View {
                 Text(verbatim: item.listing.title)
                     .font(.passdownTitle2)
                     .foregroundStyle(Color.ink)
+                PriceText(price: item.listing.priceState)
             }
             // Large text wraps instead of truncating.
             .fixedSize(horizontal: false, vertical: true)
             ListingCardPhoto(url: item.coverPhotoURL, category: item.listing.category, tint: tint)
+            CardDeadlines(listing: item.listing, formatter: deadlineFormatter, now: now)
             badges
             ListingCardFooter(primaryLabel: primaryLabel, footnote: responseText)
         }
@@ -35,11 +37,6 @@ struct ListingCard: View {
 
     private var badges: some View {
         FlowLayout {
-            TagBadge(
-                Text(verbatim: deadlineFormatter.badge(until: item.listing.availableUntil, now: now)),
-                systemImage: "clock",
-                tone: .deadline
-            )
             ForEach(item.listing.sortedOptions, id: \.self) { option in
                 ExchangeOptionBadge(option: option, priceDollars: item.listing.priceDollars)
             }
@@ -56,6 +53,33 @@ struct ListingCard: View {
 
     private var primaryLabel: LocalizedStringResource {
         item.listing.options == [.free] ? "Claim free" : "View listing"
+    }
+}
+
+/// The pickup deadline, plus when bidding closes if that comes first. Both are labeled, so the two times can't be confused.
+private struct CardDeadlines: View {
+    let listing: Listing
+    let formatter: DeadlineFormatter
+    let now: Date
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xxs) {
+            Label {
+                Text(verbatim: formatter.pickupBy(listing.availableUntil, now: now))
+            } icon: {
+                Image(systemName: "clock")
+            }
+            if let biddingLine = formatter.biddingLine(for: listing, now: now) {
+                Label {
+                    Text(verbatim: biddingLine)
+                } icon: {
+                    Image(systemName: "hammer")
+                }
+            }
+        }
+        .font(.passdownSubheadlineEmphasized)
+        .foregroundStyle(formatter.isUrgent(listing.availableUntil, now: now) ? Color.deadline : Color.ink)
+        .fixedSize(horizontal: false, vertical: true)
     }
 }
 
