@@ -31,6 +31,10 @@ struct ListingActionsTests {
         #expect(actions(fridge) == ListingActionSet(actions: [.buy(30), .makeOffer]))
     }
 
+    @Test func noActionsAtThePickupDeadline() {
+        #expect(actions(listing([.free, .sell, .trade], price: 40, availableFor: 0)) == ListingActionSet(actions: [], closedReason: .expired))
+    }
+
     @Test func freeOnlyShowsClaim() {
         #expect(actions(listing([.free])) == ListingActionSet(actions: [.claim]))
     }
