@@ -1,0 +1,75 @@
+import XCTest
+
+final class SafetyUITests: DummyDataUITestCase {
+    /// Reporting with block hides that person's chat and listings everywhere.
+    @MainActor
+    func testReportAndBlockFromChat() throws {
+        let app = launchApp()
+        openChat(app, with: "Marcus T.")
+
+        app.navigationBars.buttons["Report Marcus"].tap()
+        XCTAssertTrue(app.staticTexts["What happened?"].waitForExistence(timeout: 5))
+        button(app, startingWith: "Suspected scam").tap()
+        snapshot("report")
+        app.buttons["Send report and block"].tap()
+        XCTAssertTrue(app.staticTexts["Report received"].waitForExistence(timeout: 5))
+        snapshot("report-received")
+        app.buttons["Done"].tap()
+
+        XCTAssertTrue(app.navigationBars["Activity"].waitForExistence(timeout: 5))
+        XCTAssertFalse(element(app, containing: "Marcus T.").waitForExistence(timeout: 2), "Blocked person's chat still listed")
+        app.tabBars.buttons["Discover"].tap()
+        let search = app.searchFields.firstMatch
+        search.tap()
+        search.typeText("lamp")
+        XCTAssertFalse(element(app, containing: "Adjustable desk lamp").waitForExistence(timeout: 3), "Blocked person's listing still in the feed")
+    }
+
+    /// Jordan proposes the Student Union and Chris confirms.
+    @MainActor
+    func testPlanMeetup() throws {
+        let app = launchApp()
+        openChat(app, with: "Chris P.")
+
+        element(app, containing: "Plan a public meetup").tap()
+        XCTAssertTrue(app.staticTexts["Choose a public place"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "Suggestions only, not institutional approval or a safety guarantee.").exists)
+        snapshot("meetup-planner")
+        app.buttons["Send proposal"].tap()
+        XCTAssertTrue(element(app, containing: "Proposal sent").waitForExistence(timeout: 5))
+        app.navigationBars.buttons["Close"].tap()
+
+        XCTAssertTrue(element(app, containing: "Chris confirmed the meetup").waitForExistence(timeout: 10), "The confirmation never reached the chat")
+        snapshot("meetup-confirmed")
+    }
+
+    /// Jordan rates Noah for the textbook they already passed down.
+    @MainActor
+    func testRateExchange() throws {
+        let app = launchApp()
+        app.tabBars.buttons["Profile"].tap()
+        let rate = element(app, containing: "Rate Noah K.")
+        XCTAssertTrue(rate.waitForExistence(timeout: 5))
+        rate.tap()
+
+        XCTAssertTrue(element(app, containing: "How was your exchange with Noah").waitForExistence(timeout: 5))
+        app.buttons.matching(identifier: "star").element(boundBy: 4).tap()
+        snapshot("rating")
+        app.buttons["Publish rating"].tap()
+        XCTAssertTrue(app.staticTexts["Thanks for sharing."].waitForExistence(timeout: 5))
+        snapshot("rating-done")
+        app.buttons["Done"].tap()
+        XCTAssertFalse(element(app, containing: "Rate Noah K.").waitForExistence(timeout: 2), "A rated exchange is still asking to be rated")
+    }
+
+    @MainActor
+    private func openChat(_ app: XCUIApplication, with name: String) {
+        XCTAssertTrue(app.tabBars.buttons["Activity"].waitForExistence(timeout: 10))
+        app.tabBars.buttons["Activity"].tap()
+        app.buttons["Chats"].tap()
+        let row = element(app, containing: name)
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        row.tap()
+        XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 5))
+    }
+}
