@@ -65,8 +65,9 @@ final class SafetyUITests: DummyDataUITestCase {
     @MainActor
     private func openChat(_ app: XCUIApplication, with name: String) {
         app.openFromProfile("Activity")
-        app.buttons["Chats"].tap()
-        let row = element(app, containing: name)
+        // Accepted exchanges sit under "Ready for pickup", named by first name in plain sentences.
+        let firstName = String(name.prefix { $0 != " " })
+        let row = app.scrollTo(app.buttons.matching(NSPredicate(format: "label CONTAINS %@ OR label CONTAINS %@", "\(firstName)'s", "\(firstName) accepted")).firstMatch)
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         row.tap()
         XCTAssertTrue(app.navigationBars[name].waitForExistence(timeout: 5))
