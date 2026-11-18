@@ -2,16 +2,16 @@ import Combine
 import Foundation
 import OSLog
 
-/// The campus feed: filter chips, debounced keyword search, and newest-first pages.
+/// The campus feed: a debounced search term combined with category, price, and condition filters, in newest-first pages.
 @MainActor
 final class DiscoverViewModel: ObservableObject {
     enum LoadState: Equatable {
         case loading, loaded, failed
     }
 
-    @Published var filter: FeedFilter = .all {
+    @Published var filters = FeedFilters() {
         didSet {
-            guard filter != oldValue else { return }
+            guard filters != oldValue else { return }
             scheduleLoad(after: .zero)
         }
     }
@@ -21,7 +21,6 @@ final class DiscoverViewModel: ObservableObject {
             scheduleLoad(after: searchDebounce)
         }
     }
-    @Published var areFiltersVisible = false
     /// The listing being reported from a card's long-press menu.
     @Published var reportedListing: FeedListing?
     @Published private(set) var items: [FeedListing] = []
@@ -47,7 +46,7 @@ final class DiscoverViewModel: ObservableObject {
     var hasMore: Bool { nextCursor != nil }
 
     var isSearching: Bool {
-        !trimmedQuery.isEmpty || filter != .all
+        !trimmedQuery.isEmpty || !filters.isEmpty
     }
 
     /// First page for the current filter and search, replacing what's shown.
@@ -55,7 +54,7 @@ final class DiscoverViewModel: ObservableObject {
         if items.isEmpty { loadState = .loading }
         await loadCampusIfNeeded()
         do {
-            let page = try await feedService.feed(FeedRequest(filter: filter, query: trimmedQuery))
+            let page = try await feedService.feed(FeedRequest(filters: filters, query: trimmedQuery))
             guard !Task.isCancelled else { return }
             items = page.items
             nextCursor = page.nextCursor
@@ -72,7 +71,7 @@ final class DiscoverViewModel: ObservableObject {
         isLoadingMore = true
         defer { isLoadingMore = false }
         do {
-            let page = try await feedService.feed(FeedRequest(filter: filter, query: trimmedQuery, cursor: nextCursor))
+            let page = try await feedService.feed(FeedRequest(filters: filters, query: trimmedQuery, cursor: nextCursor))
             items += page.items
             self.nextCursor = page.nextCursor
         } catch {
@@ -87,7 +86,7 @@ final class DiscoverViewModel: ObservableObject {
 
     func clearSearch() {
         searchText = ""
-        filter = .all
+        filters = FeedFilters()
     }
 
     private var trimmedQuery: String {
