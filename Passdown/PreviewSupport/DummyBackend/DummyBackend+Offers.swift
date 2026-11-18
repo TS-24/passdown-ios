@@ -80,6 +80,15 @@ extension DummyBackend: OfferServiceProtocol {
             }
     }
 
+    func receivedOffers() async throws -> [OfferSummary] {
+        let owner = try requireCurrentUser()
+        let myListingIDs = Set(listings.filter { $0.ownerID == owner.id }.map(\.id))
+        return try offers
+            .filter { myListingIDs.contains($0.listingID) && !isBlocked($0.bidderID) }
+            .sorted { $0.createdAt > $1.createdAt }
+            .map(offerSummary)
+    }
+
     /// Owners see every offer on their listing; anyone else sees only their own (the plan's RLS rule).
     func offers(forListing listingID: UUID) async throws -> [OfferSummary] {
         let viewer = try requireCurrentUser()
