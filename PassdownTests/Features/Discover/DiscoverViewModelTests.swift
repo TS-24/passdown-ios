@@ -19,14 +19,30 @@ struct DiscoverViewModelTests {
         DiscoverViewModel(feedService: service, campusService: MockCampusService(), viewerID: PreviewData.jordan.id, searchDebounce: .milliseconds(50))
     }
 
-    @Test func freeChipSetsFreeOnly() async {
+    /// "futon" plus Furniture, $40 or less, and Fair go to the feed as one request.
+    @Test func searchTermAndFiltersCombine() async {
         let service = SpyFeedService()
         let viewModel = makeViewModel(service)
 
-        viewModel.filter = .free
+        viewModel.searchText = "futon"
+        viewModel.filters = FeedFilters(category: .furniture, maxPrice: 40, condition: .fair)
         await viewModel.pendingLoad?.value
 
-        #expect(await service.requests.last?.filter == .free)
+        let request = await service.requests.last
+        #expect(request?.query == "futon")
+        #expect(request?.filters == FeedFilters(category: .furniture, maxPrice: 40, condition: .fair))
+    }
+
+    @Test func clearingOneFilterKeepsTheOthers() async {
+        let service = SpyFeedService()
+        let viewModel = makeViewModel(service)
+
+        viewModel.filters = FeedFilters(category: .furniture, maxPrice: 40, condition: .fair)
+        viewModel.filters.condition = nil
+        await viewModel.pendingLoad?.value
+
+        #expect(await service.requests.last?.filters == FeedFilters(category: .furniture, maxPrice: 40))
+        #expect(viewModel.filters.activeCount == 2)
     }
 
     @Test func searchIsDebounced() async {
