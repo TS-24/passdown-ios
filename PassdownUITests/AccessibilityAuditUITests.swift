@@ -25,6 +25,10 @@ final class AccessibilityAuditUITests: DummyDataUITestCase {
     @MainActor
     private func audit(_ app: XCUIApplication, screen: String) throws {
         snapshot("audit-\(screen)")
+        // The floating tab bar's own frame doesn't match where it draws, so use the top of its buttons.
+        // Full-screen flows cover it, and then nothing is exempt.
+        let tabButton = app.tabBars.buttons.firstMatch
+        let tabBarTop = tabButton.exists && tabButton.isHittable ? tabButton.frame.minY : .greatestFiniteMagnitude
         try app.performAccessibilityAudit { issue in
             // The audit calls Manrope text (badges, footnotes, buttons) "partially unsupported", yet at AX5 it
             // visibly grows and wraps. Clipped text is still checked separately and still fails.
@@ -35,10 +39,10 @@ final class AccessibilityAuditUITests: DummyDataUITestCase {
             // translucent tab bar. Every contrast finding on a real element still fails.
             if issue.auditType == .contrast, issue.element == nil { return true }
             // Feed cards scroll under the translucent tab bar; text behind the glass isn't what people read.
-            if issue.auditType == .contrast, let element = issue.element, element.frame.intersects(app.tabBars.firstMatch.frame) { return true }
+            if issue.auditType == .contrast, let element = issue.element, element.frame.maxY > tabBarTop { return true }
             // WCAG 1.4.3 exempts inactive controls, like Continue before a step is complete.
             if issue.auditType == .contrast, issue.element?.isEnabled == false { return true }
-            XCTContext.runActivity(named: "\(screen): \(issue.auditType) – \(issue.compactDescription) – \(issue.element?.description ?? "no element") – id=\(issue.element?.identifier ?? "none")") { _ in }
+            XCTContext.runActivity(named: "\(screen): \(issue.auditType) – \(issue.compactDescription) – \(issue.element?.description ?? "no element") – id=\(issue.element?.identifier ?? "none") – frame=\(issue.element?.frame ?? .zero) tabBarTop=\(tabBarTop)") { _ in }
             return false
         }
     }
