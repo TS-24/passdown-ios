@@ -10,7 +10,7 @@ final class CreateListingUITests: XCTestCase {
     func testPublishMultiOptionListing() throws {
         let title = "Mini fridge \(UUID().uuidString.prefix(4))"
         let app = launchSignedIn(as: "jordan@northlake.edu")
-        fillThroughCondition(app, title: title, category: "Appliances", pickupSpot: "North Campus", condition: "Good")
+        fillThroughCondition(app, title: title, category: "Appliances", condition: "Good")
 
         for option in ["Sell", "Trade", "Bid"] {
             button(app, startingWith: option).tap()
@@ -23,12 +23,13 @@ final class CreateListingUITests: XCTestCase {
         app.buttons["Continue"].tap()
 
         XCTAssertTrue(element(app, containing: "Stop accepting bids").waitForExistence(timeout: 2))
+        pickSpot(app, "North Campus")
         app.buttons["Publish"].tap()
 
         XCTAssertTrue(app.staticTexts["Ready for a new home"].waitForExistence(timeout: 20))
         app.buttons["Done"].tap()
+        app.openFromProfile("My listings")
 
-        XCTAssertTrue(app.navigationBars["My listings"].waitForExistence(timeout: 5))
         let row = element(app, containing: title)
         XCTAssertTrue(row.waitForExistence(timeout: 10))
         for badge in ["Sell for $30", "Trade", "Bid"] {
@@ -40,7 +41,7 @@ final class CreateListingUITests: XCTestCase {
     func testFreeOnlyHidesPrice() throws {
         let title = "Storage bins \(UUID().uuidString.prefix(4))"
         let app = launchSignedIn(as: "chris@northlake.edu")
-        fillThroughCondition(app, title: title, category: "Storage", pickupSpot: "West Dorms", condition: "Like new")
+        fillThroughCondition(app, title: title, category: "Storage", condition: "Like new")
 
         button(app, startingWith: "Sell").tap()
         XCTAssertTrue(app.textFields["Price"].waitForExistence(timeout: 2))
@@ -50,9 +51,12 @@ final class CreateListingUITests: XCTestCase {
         app.buttons["Continue"].tap()
 
         XCTAssertFalse(element(app, containing: "Stop accepting bids").exists)
+        XCTAssertFalse(app.buttons["Publish"].isEnabled, "Publish needs a pickup spot")
+        pickSpot(app, "West Dorms")
         app.buttons["Publish"].tap()
         XCTAssertTrue(app.staticTexts["Ready for a new home"].waitForExistence(timeout: 20))
         app.buttons["Done"].tap()
+        app.openFromProfile("My listings")
 
         let row = element(app, containing: title)
         XCTAssertTrue(row.waitForExistence(timeout: 10))
@@ -72,7 +76,7 @@ final class CreateListingUITests: XCTestCase {
 
     /// Photo, item, and condition steps, ending on the options step.
     @MainActor
-    private func fillThroughCondition(_ app: XCUIApplication, title: String, category: String, pickupSpot: String, condition: String) {
+    private func fillThroughCondition(_ app: XCUIApplication, title: String, category: String, condition: String) {
         app.buttons["Use sample photo"].tap()
         app.buttons["Continue"].tap()
 
@@ -81,16 +85,20 @@ final class CreateListingUITests: XCTestCase {
         name.tap()
         name.typeText(title + "\n")
         app.buttons[category].tap()
-        let spot = button(app, startingWith: pickupSpot)
-        XCTAssertTrue(spot.waitForExistence(timeout: 10), "Pickup spots didn't load")
-        // The spots start under the sticky Back/Continue footer, where a tap lands on the footer.
-        app.swipeUp()
-        spot.tap()
         app.buttons["Continue"].tap()
 
         button(app, startingWith: condition).tap()
         app.buttons["Continue"].tap()
         XCTAssertTrue(app.staticTexts["How can people get it?"].waitForExistence(timeout: 2))
+    }
+
+    /// The last step asks where and when; the spots are at its top, on screen.
+    @MainActor
+    private func pickSpot(_ app: XCUIApplication, _ name: String) {
+        let spot = button(app, startingWith: name)
+        XCTAssertTrue(spot.waitForExistence(timeout: 10), "Pickup spots didn't load")
+        XCTAssertTrue(spot.isHittable, "\(name) is off screen")
+        spot.tap()
     }
 
     /// Rows combine their children, so their text lives in one label.
