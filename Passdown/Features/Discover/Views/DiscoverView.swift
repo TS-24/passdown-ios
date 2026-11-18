@@ -19,10 +19,8 @@ struct DiscoverView: View {
     var body: some View {
         NavigationStack(path: $path) {
             VStack(spacing: 0) {
-                if viewModel.areFiltersVisible {
-                    FilterChipBar(chips: FeedFilter.chips(for: viewer.role).map { FilterChip(value: $0, title: $0.title) }, selection: $viewModel.filter)
-                        .padding(.vertical, Spacing.xs)
-                }
+                DiscoverFilterBar(filters: $viewModel.filters)
+                    .padding(.vertical, Spacing.xs)
                 if viewer.role == .community {
                     VStack(alignment: .leading, spacing: Spacing.xxs) {
                         Text("Shared nearby").font(.passdownTitle2).accessibilityAddTraits(.isHeader)
@@ -44,17 +42,12 @@ struct DiscoverView: View {
                 // Short enough not to clip at the largest text sizes.
                 prompt: Text("Search listings")
             )
-            .onSubmit(of: .search) {
-                guard !viewModel.searchText.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-                path.append(SearchRoute(query: viewModel.searchText))
-            }
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     NavigationLink(value: SearchRoute()) {
                         Label("Describe what you need", systemImage: "sparkles")
                     }
                 }
-                filterToggle
             }
             .navigationDestination(for: SearchRoute.self) { route in
                 SearchFlowView(route: route, services: services)
@@ -74,17 +67,6 @@ struct DiscoverView: View {
                 guard let route, route.tab == .discover, let linked = router.consume() else { return }
                 path.append(linked)
             }
-        }
-    }
-
-    private var filterToggle: some ToolbarContent {
-        ToolbarItem(placement: .topBarTrailing) {
-            Button {
-                viewModel.areFiltersVisible.toggle()
-            } label: {
-                Label(viewModel.areFiltersVisible ? "Hide listing filters" : "Show listing filters", systemImage: "line.3.horizontal.decrease")
-            }
-            .accessibilityAddTraits(viewModel.areFiltersVisible ? .isSelected : [])
         }
     }
 }
@@ -164,14 +146,47 @@ private struct FeedSkeleton: View {
     }
 }
 
-extension FeedFilter {
-    var title: Text {
-        switch self {
-        case .all: Text("All")
-        case .free: Text("Free")
-        case .category(let category): Text(category.displayName)
-        case .maxPrice(let dollars): Text("Under \(dollars.formatted(.dollars))")
+/// Category, price, and condition, combined with the search term. Each set filter shows its value and its own clear button.
+private struct DiscoverFilterBar: View {
+    @Binding var filters: FeedFilters
+
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: Spacing.xs) {
+                FilterPill(title: "Category", value: filters.category.map { Text($0.displayName) }, onClear: { filters.category = nil }) {
+                    Picker(selection: $filters.category) {
+                        ForEach(ListingCategory.allCases, id: \.self) { Text($0.displayName).tag(Optional($0)) }
+                    } label: {
+                        Text("Category")
+                    }
+                }
+                FilterPill(title: "Price", value: filters.maxPrice.map(Self.priceText), onClear: { filters.maxPrice = nil }) {
+                    Picker(selection: $filters.maxPrice) {
+                        ForEach(FeedFilters.priceChoices, id: \.self) { Self.priceText($0).tag(Optional($0)) }
+                    } label: {
+                        Text("Price")
+                    }
+                }
+                FilterPill(title: "Condition", value: filters.condition.map { Text($0.displayName) }, onClear: { filters.condition = nil }) {
+                    Picker(selection: $filters.condition) {
+                        ForEach(ItemCondition.allCases, id: \.self) { Text($0.displayName).tag(Optional($0)) }
+                    } label: {
+                        Text("Condition")
+                    }
+                }
+                if filters.activeCount >= 2 {
+                    Button("Clear all") { filters = FeedFilters() }
+                        .font(.passdownSubheadlineEmphasized)
+                        .frame(minHeight: Size.minTapTarget)
+                }
+            }
+            .padding(.horizontal, Spacing.md)
         }
+        .scrollIndicators(.hidden)
+    }
+
+    private static func priceText(_ dollars: Int) -> Text {
+        dollars == 0 ? Text("Free") : Text("\(dollars.formatted(.dollars)) or less")
     }
 }
 
