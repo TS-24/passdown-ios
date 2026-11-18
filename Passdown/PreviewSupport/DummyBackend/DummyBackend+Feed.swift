@@ -5,7 +5,7 @@ extension DummyBackend: FeedServiceProtocol {
         let now = Date.now
         let matching = listings
             .filter { $0.status == .active && !$0.isExpired(now: now) && isVisible($0) && !isBlocked($0.ownerID) }
-            .filter { matches($0, filter: request.filter) && matches($0, query: request.query) }
+            .filter { request.filters.matches($0) && matches($0, query: request.query) }
             .sorted(by: Self.isNewer)
         let remaining = request.cursor.map { cursor in matching.filter { Self.isNewer(cursor, than: $0) } } ?? matching
         let page = Array(remaining.prefix(request.limit))
@@ -28,15 +28,6 @@ extension DummyBackend: FeedServiceProtocol {
     private static func isNewer(_ cursor: FeedCursor, than listing: Listing) -> Bool {
         if cursor.createdAt != listing.createdAt { return cursor.createdAt > listing.createdAt }
         return cursor.id.uuidString > listing.id.uuidString
-    }
-
-    private func matches(_ listing: Listing, filter: FeedFilter) -> Bool {
-        switch filter {
-        case .all: true
-        case .free: listing.options.contains(.free)
-        case .category(let category): listing.category == category
-        case .maxPrice(let dollars): listing.options.contains(.free) || (listing.priceDollars.map { $0 <= dollars } ?? false)
-        }
     }
 
     /// Every word must appear in the title, description, or category name.
