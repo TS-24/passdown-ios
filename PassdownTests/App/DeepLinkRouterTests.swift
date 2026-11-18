@@ -18,6 +18,14 @@ struct DeepLinkRouterTests {
         }
     }
 
+    /// Offers, chats, and saved searches live inside Profile now that Activity has no tab.
+    @Test func everyRouteOpensOnDiscoverOrProfile() {
+        #expect(Route.listing(listingID: id).tab == .discover)
+        for route: Route in [.offerBoard(listingID: id), .offerDetail(offerID: id), .chat(chatID: id), .savedSearch(id: id)] {
+            #expect(route.tab == .profile)
+        }
+    }
+
     @Test func readsTheLinkFromAPushPayload() {
         let userInfo: [AnyHashable: Any] = ["aps": ["alert": "Offer accepted"], "link": "passdown://chat/\(id.uuidString)"]
         #expect(DeepLinkRouter.route(fromNotification: userInfo) == .chat(chatID: id))
