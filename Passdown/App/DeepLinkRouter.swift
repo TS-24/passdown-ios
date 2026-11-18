@@ -15,8 +15,7 @@ extension Route {
     var tab: AppTab {
         switch self {
         case .listing: .discover
-        case .offerBoard, .offerDetail, .chat: .activity
-        case .savedSearch: .profile
+        case .offerBoard, .offerDetail, .chat, .savedSearch: .profile
         }
     }
 }
