@@ -30,7 +30,7 @@ struct DeadlinePanel: View {
 private struct DeadlinePanelGallery: View {
     var body: some View {
         VStack(spacing: Spacing.sm) {
-            DeadlinePanel(title: "Pass down by May 9 at 5:00 PM ET", subtitle: "Bidding closes May 8 at 8:00 PM ET")
+            DeadlinePanel(title: "Pick up by May 9 at 5:00 PM ET", subtitle: "Bids close May 8 at 8:00 PM ET")
             DeadlinePanel(title: "Available until 8:00 PM ET today", subtitle: "Claim requests need Chris's confirmation.", isUrgent: true)
         }
         .padding(Spacing.md)
