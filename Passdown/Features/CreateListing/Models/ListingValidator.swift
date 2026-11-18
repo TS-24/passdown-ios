@@ -22,9 +22,9 @@ enum ListingValidator {
         if !draft.hasPhoto { errors.append(.missingPhoto) }
         if draft.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { errors.append(.missingTitle) }
         if draft.category == nil { errors.append(.missingCategory) }
-        if draft.pickupAreaID == nil { errors.append(.missingPickupSpot) }
         if draft.condition == nil { errors.append(.missingCondition) }
         errors += optionErrors(draft)
+        if draft.pickupAreaID == nil { errors.append(.missingPickupSpot) }
         errors += deadlineErrors(draft, now: now)
         return errors
     }
@@ -59,10 +59,10 @@ extension ListingValidationError {
     var step: CreateListingStep {
         switch self {
         case .missingPhoto: .photo
-        case .missingTitle, .missingCategory, .missingPickupSpot: .item
+        case .missingTitle, .missingCategory: .item
         case .missingCondition: .details
         case .noOptionSelected, .missingPrice, .priceOutOfRange: .options
-        case .missingAvailableUntil, .availableUntilInPast, .missingBidDeadline, .bidDeadlineInPast, .bidDeadlineAfterAvailableUntil: .deadlines
+        case .missingPickupSpot, .missingAvailableUntil, .availableUntilInPast, .missingBidDeadline, .bidDeadlineInPast, .bidDeadlineAfterAvailableUntil: .deadlines
         }
     }
 }
