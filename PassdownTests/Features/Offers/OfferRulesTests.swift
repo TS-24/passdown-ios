@@ -26,6 +26,40 @@ struct OfferRulesTests {
         OfferRules.validate(draft, listing: target, bidderID: bidderID, bidderListings: items, now: now)
     }
 
+    /// The futon: $40 or a trade. A buy request at the price, an item, or an item plus cash all work; other cash doesn't.
+    @Test func client_sell_plus_trade_takes_buy_item_or_item_plus_cash() {
+        let futon = listing([.sell, .trade], price: 40)
+        let item = ownItem()
+        #expect(OfferRules.allowedContents(for: futon, now: now) == OfferContentRules(allowsItems: true, allowsCash: true, allowsCashOnly: false))
+        #expect(errors(OfferDraft(listingID: futon.id, kind: .buy, cashDollars: 40), on: futon).isEmpty)
+        #expect(errors(OfferDraft(listingID: futon.id, kind: .offer, itemIDs: [item.id]), on: futon, items: [item]).isEmpty)
+        #expect(errors(OfferDraft(listingID: futon.id, kind: .offer, cashDollars: 10, itemIDs: [item.id]), on: futon, items: [item]).isEmpty)
+        #expect(errors(OfferDraft(listingID: futon.id, kind: .offer, cashDollars: 35), on: futon).contains(.cashOnlyRequiresBid))
+    }
+
+    /// At the pickup deadline itself, nothing new can come in: not an offer, a claim, or a buy request.
+    @Test func client_no_new_offers_at_pickup_deadline() {
+        let item = ownItem()
+        var futon = listing([.free, .sell, .trade], price: 40)
+        futon.availableUntil = now
+        let drafts = [
+            OfferDraft(listingID: futon.id, kind: .claim),
+            OfferDraft(listingID: futon.id, kind: .buy, cashDollars: 40),
+            OfferDraft(listingID: futon.id, kind: .offer, itemIDs: [item.id]),
+        ]
+        for draft in drafts {
+            #expect(errors(draft, on: futon, items: [item]).contains(.listingUnavailable))
+        }
+    }
+
+    /// Bidding can close before pickup: cash bids stop then, while trades run until the pickup deadline.
+    @Test func client_bidding_closes_before_pickup() {
+        let item = ownItem()
+        let lamp = listing([.trade, .bid], bidDeadline: now)
+        #expect(errors(OfferDraft(listingID: lamp.id, kind: .offer, cashDollars: 20), on: lamp).contains(.biddingClosed))
+        #expect(errors(OfferDraft(listingID: lamp.id, kind: .offer, itemIDs: [item.id]), on: lamp, items: [item]).isEmpty)
+    }
+
     @Test func client_cash_only_requires_bid() {
         let sellTrade = listing([.sell, .trade], price: 30)
         #expect(errors(OfferDraft(listingID: sellTrade.id, kind: .offer, cashDollars: 20), on: sellTrade).contains(.cashOnlyRequiresBid))
