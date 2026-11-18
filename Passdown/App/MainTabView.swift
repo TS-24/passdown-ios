@@ -60,7 +60,7 @@ struct MainTabView: View {
         case .profile:
             if let viewer = session.profile {
                 ProfileView(
-                    viewModel: ProfileViewModel(user: UserSummary(viewer), profileService: AppServices.shared.publicProfiles, safetyService: AppServices.shared.safety, savedSearchService: AppServices.shared.savedSearches),
+                    viewModel: ProfileViewModel(user: UserSummary(viewer), profileService: AppServices.shared.publicProfiles, safetyService: AppServices.shared.safety, savedSearchService: AppServices.shared.savedSearches, offerService: AppServices.shared.offers),
                     viewer: viewer,
                     services: AppServices.shared,
                     onCreate: { listingEditor = .new }
