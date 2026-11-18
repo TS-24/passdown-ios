@@ -24,7 +24,6 @@ struct DeadlineFormatterTests {
         let now = campusTime(month: 5, day: 8, hour: 10)
         let deadline = now.addingTimeInterval(5 * 3_600)
 
-        #expect(formatter.badge(until: deadline, now: now) == "Closes soon")
         #expect(formatter.availability(until: deadline, now: now) == "Closes soon")
         #expect(formatter.isUrgent(deadline, now: now))
     }
@@ -32,34 +31,48 @@ struct DeadlineFormatterTests {
     @Test func daysRoundUpPartialDays() {
         let now = campusTime(month: 5, day: 1, hour: 10)
 
-        #expect(formatter.badge(until: now.addingTimeInterval(2.5 * 86_400), now: now) == "3 days left")
+        #expect(formatter.availability(until: now.addingTimeInterval(2.5 * 86_400), now: now) == "Available 3 more days")
         #expect(formatter.availability(until: now.addingTimeInterval(4 * 86_400), now: now) == "Available 4 more days")
         #expect(!formatter.isUrgent(now.addingTimeInterval(2 * 86_400), now: now))
     }
 
     @Test func pastDeadlineHasEnded() {
         let now = campusTime(month: 5, day: 8, hour: 10)
-        #expect(formatter.badge(until: now.addingTimeInterval(-60), now: now) == "Ended")
+        #expect(formatter.availability(until: now.addingTimeInterval(-60), now: now) == "Ended")
     }
 
     @Test func formatsInCampusTimeZone() {
         let now = campusTime(month: 5, day: 1, hour: 9)
         let deadline = campusTime(month: 5, day: 9, hour: 17)
 
-        #expect(plain(formatter.passDownBy(deadline, now: now)) == "Pass down by May 9 at 5:00 PM ET")
+        #expect(plain(formatter.pickupBy(deadline, now: now)) == "Pick up by May 9 at 5:00 PM ET")
     }
 
     @Test func sameCampusDayReadsToday() {
         let now = campusTime(month: 5, day: 9, hour: 10)
         let deadline = campusTime(month: 5, day: 9, hour: 20)
 
-        #expect(plain(formatter.passDownBy(deadline, now: now)) == "Available until 8:00 PM ET today")
+        #expect(plain(formatter.pickupBy(deadline, now: now)) == "Pick up by 8:00 PM ET today")
     }
 
     @Test func biddingLine() {
         let now = campusTime(month: 5, day: 1, hour: 9)
 
-        #expect(plain(formatter.biddingCloses(campusTime(month: 5, day: 8, hour: 20), now: now)) == "Bidding closes May 8 at 8:00 PM ET")
-        #expect(formatter.biddingCloses(now.addingTimeInterval(-60), now: now) == "Bidding closed")
+        #expect(plain(formatter.bidsClose(campusTime(month: 5, day: 8, hour: 20), now: now)) == "Bids close May 8 at 8:00 PM ET")
+        #expect(formatter.bidsClose(now.addingTimeInterval(-60), now: now) == "Bidding closed")
+    }
+
+    /// Feed cards and listing detail add a second labeled time only when bidding ends before pickup.
+    @Test func biddingLineOnlyWhenBidsCloseBeforePickup() {
+        let now = campusTime(month: 5, day: 1, hour: 9)
+        var listing = PreviewData.fridge
+        listing.options = [.trade, .bid]
+        listing.availableUntil = campusTime(month: 5, day: 9, hour: 17)
+        listing.bidDeadline = campusTime(month: 5, day: 8, hour: 20)
+        #expect(formatter.biddingLine(for: listing, now: now).map(plain) == "Bids close May 8 at 8:00 PM ET")
+
+        listing.options = [.sell, .trade]
+        listing.bidDeadline = nil
+        #expect(formatter.biddingLine(for: listing, now: now) == nil)
     }
 }
