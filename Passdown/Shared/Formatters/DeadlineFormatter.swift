@@ -13,14 +13,6 @@ struct DeadlineFormatter {
         return remaining > 0 && remaining < Self.urgentWindow
     }
 
-    /// Card badge: "Closes soon", "3 days left", or "Ended".
-    func badge(until deadline: Date, now: Date) -> String {
-        guard deadline > now else { return String(localized: "Ended", locale: locale) }
-        guard !isUrgent(deadline, now: now) else { return String(localized: "Closes soon", locale: locale) }
-        let days = daysLeft(until: deadline, now: now)
-        return inflected("^[\(days) day](inflect: true) left")
-    }
-
     /// Detail photo pill: "Available 4 more days", "Closes soon", or "Ended".
     func availability(until deadline: Date, now: Date) -> String {
         guard deadline > now else { return String(localized: "Ended", locale: locale) }
@@ -29,19 +21,25 @@ struct DeadlineFormatter {
         return inflected("Available ^[\(days) more day](inflect: true)")
     }
 
-    /// Deadline panel title: "Pass down by May 9 at 5:00 PM ET", or "Available until 8:00 PM ET today".
-    func passDownBy(_ deadline: Date, now: Date) -> String {
+    /// The pickup deadline on cards and detail: "Pick up by May 9 at 5:00 PM ET", or "Pick up by 8:00 PM ET today".
+    func pickupBy(_ deadline: Date, now: Date) -> String {
         let time = timeText(deadline)
         if calendar.isDate(deadline, inSameDayAs: now) {
-            return String(localized: "Available until \(time) today", locale: locale)
+            return String(localized: "Pick up by \(time) today", locale: locale)
         }
-        return String(localized: "Pass down by \(dayText(deadline)) at \(time)", locale: locale)
+        return String(localized: "Pick up by \(dayText(deadline)) at \(time)", locale: locale)
     }
 
-    /// "Bidding closes May 8 at 8:00 PM ET", or "Bidding closed".
-    func biddingCloses(_ deadline: Date, now: Date) -> String {
+    /// "Bids close May 8 at 8:00 PM ET", or "Bidding closed".
+    func bidsClose(_ deadline: Date, now: Date) -> String {
         guard deadline > now else { return String(localized: "Bidding closed", locale: locale) }
-        return String(localized: "Bidding closes \(dayText(deadline)) at \(timeText(deadline))", locale: locale)
+        return String(localized: "Bids close \(dayText(deadline)) at \(timeText(deadline))", locale: locale)
+    }
+
+    /// The second labeled time, shown only when bidding ends before pickup.
+    func biddingLine(for listing: Listing, now: Date) -> String? {
+        guard listing.options.contains(.bid), let bidDeadline = listing.bidDeadline, bidDeadline < listing.availableUntil else { return nil }
+        return bidsClose(bidDeadline, now: now)
     }
 
     private var calendar: Calendar {
