@@ -10,11 +10,13 @@ struct ProfileView: View {
     @State private var isConfirmingDelete = false
     @State private var path = NavigationPath()
     @Environment(NavigationRouter.self) private var router
+    private let onCreate: () -> Void
 
-    init(viewModel: @autoclosure @escaping () -> ProfileViewModel, viewer: Profile, services: AppServices) {
+    init(viewModel: @autoclosure @escaping () -> ProfileViewModel, viewer: Profile, services: AppServices, onCreate: @escaping () -> Void = {}) {
         _viewModel = StateObject(wrappedValue: viewModel())
         self.viewer = viewer
         self.services = services
+        self.onCreate = onCreate
     }
 
     var body: some View {
@@ -24,6 +26,16 @@ struct ProfileView: View {
                     ProfileSummary(profile: viewModel.profile, didFail: viewModel.didFail, user: viewModel.user)
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
+                }
+                Section {
+                    if viewer.role == .student {
+                        NavigationLink(value: ProfileRoute.myListings) {
+                            SettingsRow(systemImage: "list.bullet", title: "My listings", subtitle: "What you're passing down")
+                        }
+                    }
+                    NavigationLink(value: ProfileRoute.activity()) {
+                        SettingsRow(systemImage: "arrow.triangle.2.circlepath", title: "Activity", subtitle: "Offers, chats, and pickups")
+                    }
                 }
                 if !viewModel.exchangesToRate.isEmpty {
                     Section {
@@ -72,10 +84,13 @@ struct ProfileView: View {
                     services: services
                 )
             }
+            .navigationDestination(for: ProfileRoute.self) { route in
+                profileDestination(route)
+            }
             .listingDestinations(viewer: viewer, services: services)
             .onChange(of: router.pendingRoute, initial: true) { _, route in
-                guard case .savedSearch = route, router.consume() != nil else { return }
-                path.append(SavedSearchesRoute())
+                guard let route, route.tab == .profile, let linked = router.consume() else { return }
+                open(linked)
             }
             .confirmationDialog(Text("Delete your account?"), isPresented: $isConfirmingDelete, titleVisibility: .visible) {
                 Button("Delete account", role: .destructive) {
@@ -91,6 +106,43 @@ struct ProfileView: View {
             }
         }
     }
+}
+
+extension ProfileView {
+    @ViewBuilder
+    private func profileDestination(_ route: ProfileRoute) -> some View {
+        switch route {
+        case .myListings:
+            MyListingsView(
+                viewModel: MyListingsViewModel(listingService: services.listing, offerService: services.offers),
+                viewer: viewer,
+                services: services,
+                onCreate: onCreate
+            )
+        case .activity(let linkedOfferID):
+            ActivityView(viewModel: ActivityViewModel(offerService: services.offers, chatService: services.chats), linkedOfferID: linkedOfferID)
+        }
+    }
+
+    /// Offers and chats open inside Activity, so Back from them lands somewhere that lists them.
+    private func open(_ route: Route) {
+        path = NavigationPath()
+        switch route {
+        case .savedSearch:
+            path.append(SavedSearchesRoute())
+        case .offerDetail(let offerID):
+            path.append(ProfileRoute.activity(linkedOfferID: offerID))
+        case .offerBoard, .chat, .listing:
+            path.append(ProfileRoute.activity())
+            path.append(route)
+        }
+    }
+}
+
+/// The screens Profile's own rows open.
+enum ProfileRoute: Hashable {
+    case myListings
+    case activity(linkedOfferID: UUID? = nil)
 }
 
 private struct ProfileSummary: View {
