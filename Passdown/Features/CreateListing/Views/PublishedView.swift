@@ -21,7 +21,7 @@ struct PublishedView: View {
     private var message: Text {
         isEdit
             ? Text("Your \(listing.title) is updated.")
-            : Text("Your \(listing.title) is live. Find it under My listings.")
+            : Text("Your \(listing.title) is live in Discover. Manage it from Profile, under My listings.")
     }
 }
 
