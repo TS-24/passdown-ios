@@ -7,12 +7,18 @@ final class BrowseUITests: DummyDataUITestCase {
         XCTAssertTrue(element(app, containing: "is passing down").waitForExistence(timeout: 10))
         snapshot("discover")
 
-        app.buttons["Show listing filters"].tap()
+        app.buttons["Category"].tap()
+        app.buttons["Furniture"].tap()
+        XCTAssertTrue(element(app, containing: "Rolling desk chair").waitForExistence(timeout: 5))
+        XCTAssertFalse(element(app, containing: "Mini fridge").exists, "Furniture filter still shows appliances")
+        snapshot("discover-furniture")
+
+        app.buttons["Clear Category filter"].tap()
+        XCTAssertTrue(element(app, containing: "Mini fridge").waitForExistence(timeout: 5), "Clearing the filter didn't bring everything back")
+        app.buttons["Category"].tap()
         app.buttons["Furniture"].tap()
         let chair = element(app, containing: "Rolling desk chair")
         XCTAssertTrue(chair.waitForExistence(timeout: 5))
-        XCTAssertFalse(element(app, containing: "Mini fridge").exists, "Furniture filter still shows appliances")
-        snapshot("discover-furniture")
 
         chair.tap()
         XCTAssertTrue(app.buttons["Request to buy for $15"].waitForExistence(timeout: 5))
