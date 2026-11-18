@@ -381,9 +381,6 @@
     "Available until" : {
 
     },
-    "Available until %@ today" : {
-
-    },
     "Back" : {
 
     },
@@ -408,21 +405,21 @@
     "Bidding closed" : {
 
     },
-    "Bidding closes %@ at %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Bidding closes %1$@ at %2$@"
-          }
-        }
-      }
-    },
     "Bidding has closed on this listing." : {
 
     },
     "Bidding has to close in the future." : {
 
+    },
+    "Bids close %@ at %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Bids close %1$@ at %2$@"
+          }
+        }
+      }
     },
     "Bids close in 3 hours." : {
 
@@ -1095,6 +1092,9 @@
     "Open this offer from Activity" : {
 
     },
+    "Open to bids" : {
+
+    },
     "Open to trades in %@" : {
 
     },
@@ -1109,16 +1109,6 @@
     },
     "Part of an accepted trade" : {
 
-    },
-    "Pass down by %@ at %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Pass down by %1$@ at %2$@"
-          }
-        }
-      }
     },
     "Pass it down." : {
 
@@ -1169,6 +1159,19 @@
     "Pick the item's condition." : {
 
     },
+    "Pick up by %@ at %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Pick up by %1$@ at %2$@"
+          }
+        }
+      }
+    },
+    "Pick up by %@ today" : {
+
+    },
     "Pick where people can pick it up." : {
 
     },
@@ -1200,6 +1203,9 @@
 
     },
     "Price" : {
+
+    },
+    "Price %@" : {
 
     },
     "Prices go from $1 to $10,000." : {
@@ -1583,6 +1589,9 @@
     "Trade item unavailable" : {
 
     },
+    "Trade only" : {
+
+    },
     "Trade possibilities" : {
 
     },
@@ -1963,9 +1972,6 @@
 
     },
     "^[%lld claim](inflect: true)" : {
-
-    },
-    "^[%lld day](inflect: true) left" : {
 
     },
     "^[%lld match](inflect: true)" : {
