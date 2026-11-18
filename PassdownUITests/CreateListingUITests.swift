@@ -65,7 +65,7 @@ final class CreateListingUITests: XCTestCase {
         app.launchArguments = ["-uiTestSignInAs", email, "-uiTestPhotoFixture", "-uiTestDiscardDrafts"]
         app.launch()
         XCTAssertTrue(app.navigationBars["Discover"].waitForExistence(timeout: 15))
-        app.tabBars.buttons["Create"].tap()
+        app.tabBars.buttons["Add"].tap()
         XCTAssertTrue(app.navigationBars["New listing"].waitForExistence(timeout: 5))
         return app
     }
