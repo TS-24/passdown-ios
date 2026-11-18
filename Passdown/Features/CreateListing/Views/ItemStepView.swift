@@ -11,8 +11,6 @@ struct ItemStepView: View {
                 .accessibilityLabel(Text("Item name"))
             SectionLabel("Category")
             CategoryGrid(selection: $viewModel.draft.category)
-            SectionLabel("Pickup spot")
-            PickupSpotList(areas: viewModel.campus?.areas ?? [], selection: $viewModel.draft.pickupAreaID)
         }
     }
 }
@@ -71,24 +69,5 @@ private struct CategoryTile: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-}
-
-private struct PickupSpotList: View {
-    let areas: [CampusArea]
-    @Binding var selection: UUID?
-
-    var body: some View {
-        if areas.isEmpty {
-            ProgressView().frame(maxWidth: .infinity)
-        } else {
-            VStack(spacing: Spacing.xs) {
-                ForEach(areas) { area in
-                    SelectableRow(title: Text(verbatim: area.name), systemImage: "mappin.and.ellipse", isSelected: selection == area.id) {
-                        selection = area.id
-                    }
-                }
-            }
-        }
     }
 }
