@@ -37,7 +37,7 @@ final class SearchUITests: DummyDataUITestCase {
     @MainActor
     func testTradeMatchOpensOfferWithItemSelected() throws {
         let app = launchApp()
-        app.tabBars.buttons["My listings"].tap()
+        app.openFromProfile("My listings")
         let fridge = element(app, containing: "Mini fridge, 3.1 cu ft")
         XCTAssertTrue(fridge.waitForExistence(timeout: 5))
         fridge.tap()
