@@ -152,7 +152,7 @@ struct SaveAndDeleteTests {
 
     @Test func deleteAccountFromProfile() async {
         let backend = DummyBackend()
-        let viewModel = ProfileViewModel(user: UserSummary(PreviewData.jordan), profileService: backend, safetyService: backend, savedSearchService: backend)
+        let viewModel = ProfileViewModel(user: UserSummary(PreviewData.jordan), profileService: backend, safetyService: backend, savedSearchService: backend, offerService: backend)
 
         let deleted = await viewModel.deleteAccount()
 
