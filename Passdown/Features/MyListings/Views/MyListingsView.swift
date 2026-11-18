@@ -1,29 +1,21 @@
 import SwiftUI
 
-/// Your own listings: Active (including reserved and expired ones) and Completed.
+/// Your own listings: Active (including reserved and expired ones) and Completed. Pushed from Profile,
+/// whose stack registers the listing destinations.
 struct MyListingsView: View {
     @StateObject private var viewModel: MyListingsViewModel
     private let viewer: Profile
     private let services: AppServices
-    private let refreshID: UUID
     private let onCreate: () -> Void
 
-    init(
-        viewModel: @autoclosure @escaping () -> MyListingsViewModel,
-        viewer: Profile,
-        services: AppServices,
-        refreshID: UUID = UUID(),
-        onCreate: @escaping () -> Void
-    ) {
+    init(viewModel: @autoclosure @escaping () -> MyListingsViewModel, viewer: Profile, services: AppServices, onCreate: @escaping () -> Void) {
         _viewModel = StateObject(wrappedValue: viewModel())
         self.viewer = viewer
         self.services = services
-        self.refreshID = refreshID
         self.onCreate = onCreate
     }
 
     var body: some View {
-        NavigationStack {
             VStack(spacing: Spacing.sm) {
                 Picker(selection: $viewModel.segment) {
                     Text("Active").tag(MyListingsViewModel.Segment.active)
@@ -37,15 +29,13 @@ struct MyListingsView: View {
                     .frame(maxHeight: .infinity)
             }
             .background(Color.canvas)
-            .navigationTitle(Text(AppTab.myListings.title))
-            .listingDestinations(viewer: viewer, services: services)
-            .task(id: refreshID) { await viewModel.load() }
+            .navigationTitle(Text("My listings"))
+            .task { await viewModel.load() }
             .fullScreenCover(item: passedDownResult) { result in
                 PassedDownView(result: result, exchange: viewModel.exchangeJustCompleted, services: services) {
                     viewModel.segment = .completed
                 }
             }
-        }
     }
 
     private var passedDownResult: Binding<PassedDownResult?> {
@@ -269,22 +259,26 @@ private struct PassedDownView: View {
 @MainActor
 private func previewMyListings() -> some View {
     let services = AppServices.dummy()
-    return MyListingsView(
-        viewModel: MyListingsViewModel(listingService: services.listing, offerService: services.offers),
-        viewer: PreviewData.jordan,
-        services: services,
-        onCreate: {}
-    )
+    return NavigationStack {
+        MyListingsView(
+            viewModel: MyListingsViewModel(listingService: services.listing, offerService: services.offers),
+            viewer: PreviewData.jordan,
+            services: services,
+            onCreate: {}
+        )
+    }
 }
 
 #Preview("Light") { previewMyListings() }
 #Preview("Empty, Dark") {
-    MyListingsView(
-        viewModel: MyListingsViewModel(listingService: MockListingService(), offerService: MockOfferService()),
-        viewer: PreviewData.jordan,
-        services: AppServices.dummy(),
-        onCreate: {}
-    )
+    NavigationStack {
+        MyListingsView(
+            viewModel: MyListingsViewModel(listingService: MockListingService(), offerService: MockOfferService()),
+            viewer: PreviewData.jordan,
+            services: AppServices.dummy(),
+            onCreate: {}
+        )
+    }
     .preferredColorScheme(.dark)
 }
 #Preview("XXXL") { previewMyListings().dynamicTypeSize(.accessibility5) }
