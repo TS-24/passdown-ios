@@ -61,7 +61,8 @@ final class CommunityJoinUITests: DummyDataUITestCase {
         app.buttons["Explore community listings"].tap()
 
         XCTAssertTrue(app.staticTexts["Shared nearby"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.tabBars.buttons.count, 3, "Community members get Discover, Activity, and Profile only")
+        XCTAssertEqual(app.tabBars.buttons.count, 2, "Community members get Discover and Profile only")
+        XCTAssertFalse(app.tabBars.buttons["Add"].exists, "Community members can't list")
         XCTAssertFalse(element(app, containing: "Area rug, 5x8").exists, "A Campus Only listing leaked to a community member")
         snapshot("community-feed")
     }
@@ -70,7 +71,7 @@ final class CommunityJoinUITests: DummyDataUITestCase {
     @MainActor
     func testVisibilityScreen() throws {
         let app = launchApp()
-        app.tabBars.buttons["My listings"].tap()
+        app.openFromProfile("My listings")
         let monitor = element(app, containing: "24\" monitor")
         XCTAssertTrue(monitor.waitForExistence(timeout: 5))
         monitor.tap()
@@ -84,6 +85,7 @@ final class CommunityJoinUITests: DummyDataUITestCase {
     private func signOut(_ app: XCUIApplication) {
         XCTAssertTrue(app.tabBars.buttons["Profile"].waitForExistence(timeout: 10))
         app.tabBars.buttons["Profile"].tap()
+        app.swipeUp()
         app.buttons["Sign out"].tap()
         XCTAssertTrue(app.buttons["Get started"].waitForExistence(timeout: 5))
     }
