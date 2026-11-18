@@ -38,9 +38,9 @@ struct CommunityRulesTests {
         #expect(actions.actions == [.claim, .buy(15), .makeOffer])
     }
 
-    @Test func communityHasThreeTabs() {
-        #expect(AppTab.tabs(for: .community) == [.discover, .activity, .profile])
-        #expect(AppTab.tabs(for: .student) == AppTab.allCases)
+    @Test func studentsGetDiscoverAddProfileAndCommunityMembersCantAdd() {
+        #expect(AppTab.tabs(for: .student) == [.discover, .add, .profile])
+        #expect(AppTab.tabs(for: .community) == [.discover, .profile])
     }
 
     @Test func communityFeedChips() {
