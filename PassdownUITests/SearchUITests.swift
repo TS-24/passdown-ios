@@ -5,10 +5,7 @@ final class SearchUITests: DummyDataUITestCase {
     @MainActor
     func testSearchShowsReasonsAndChips() throws {
         let app = launchApp()
-        let search = app.searchFields.firstMatch
-        XCTAssertTrue(search.waitForExistence(timeout: 10))
-        search.tap()
-        search.typeText("cheap mini fridge near North Campus\n")
+        describeAndSearch(app, "cheap mini fridge near North Campus")
 
         XCTAssertTrue(app.navigationBars["Search results"].waitForExistence(timeout: 5))
         let fridge = element(app, containing: "Mini fridge, 1.7 cu ft")
