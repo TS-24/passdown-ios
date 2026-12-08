@@ -14,6 +14,8 @@ Config/Release.xcconfig
 
 # Firebase: download the app's config from the Firebase console (see README)
 Passdown/Resources/GoogleService-Info.plist
+firebase/node_modules/
+*-debug.log
 
 # Agent scratch
 .superpowers/
