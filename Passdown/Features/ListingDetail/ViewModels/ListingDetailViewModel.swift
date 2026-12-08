@@ -68,8 +68,8 @@ final class ListingDetailViewModel: ObservableObject {
 
     /// The panel's second line: bidding close, or the reminder that claims need the seller's OK.
     var deadlineDetail: String? {
-        if let bidDeadline = listing.bidDeadline, listing.options.contains(.bid) {
-            return deadlineFormatter.biddingCloses(bidDeadline, now: now())
+        if let biddingLine = deadlineFormatter.biddingLine(for: listing, now: now()) {
+            return biddingLine
         }
         if listing.options.contains(.free) {
             return String(localized: "Claim requests need \(item.seller.firstName)'s confirmation.")

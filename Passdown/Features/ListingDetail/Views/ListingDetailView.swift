@@ -132,6 +132,7 @@ private struct ListingDetailContent: View {
                 Text(verbatim: viewModel.listing.title)
                     .passdownTitleStyle()
                     .accessibilityAddTraits(.isHeader)
+                PriceText(price: viewModel.listing.priceState, font: .passdownTitle2)
                 subline
             }
             NavigationLink(value: viewModel.item.seller) {
@@ -143,7 +144,7 @@ private struct ListingDetailContent: View {
                     .font(.passdownBody)
             }
             DeadlinePanel(
-                title: viewModel.deadlineFormatter.passDownBy(viewModel.listing.availableUntil, now: viewModel.currentDate),
+                title: viewModel.deadlineFormatter.pickupBy(viewModel.listing.availableUntil, now: viewModel.currentDate),
                 subtitle: viewModel.deadlineDetail,
                 isUrgent: viewModel.isUrgent
             )
