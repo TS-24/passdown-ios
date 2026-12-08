@@ -1,8 +1,132 @@
 rules_version = '2';
+
+// Ported from the Supabase row-level security that Firebase replaced. Field names match the
+// Swift models' CodingKeys. Anything not matched below is denied.
 service cloud.firestore {
   match /databases/{database}/documents {
-    match /{document=**} {
-      allow read, write: if false;
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function myCampusID() {
+      return get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.campus_id;
+    }
+
+    // A verified address on one of the campus's domains, or one subdomain below it
+    // (mail.northlake.edu counts as northlake.edu).
+    function verifiedEmailBelongsTo(campusID) {
+      let domains = get(/databases/$(database)/documents/campuses/$(campusID)).data.email_domains;
+      let domain = request.auth.token.email.lower().split('@')[1];
+      return request.auth.token.email_verified == true
+        && (domain in domains || domain.replace('^[^.]+[.]', '') in domains);
+    }
+
+    function validDisplayFields(data) {
+      return data.first_name is string
+        && data.first_name.trim().size() >= 1
+        && data.first_name.trim().size() <= 30
+        && data.last_initial is string
+        && data.last_initial.matches('[A-Z]')
+        && (data.get('class_year', null) == null
+          || (data.class_year is int && data.class_year >= 2000 && data.class_year <= 2100));
+    }
+
+    // Mirrors the old listings table's CHECK constraints, which the client's ListingValidator also follows.
+    function validListing(data) {
+      let options = data.options;
+      let price = data.get('price_dollars', null);
+      let bidDeadline = data.get('bid_deadline', null);
+      return data.keys().hasOnly(['id', 'owner_id', 'campus_id', 'title', 'description', 'category',
+          'condition', 'options', 'price_dollars', 'bid_deadline', 'available_until', 'pickup_area_id',
+          'visibility', 'status', 'created_at', 'trade_interests'])
+        && data.title is string
+        && data.title.trim().size() >= 1
+        && data.title.trim().size() <= 80
+        && data.description is string
+        && data.description.size() <= 1000
+        && data.category in ['appliances', 'furniture', 'storage', 'textbooks', 'electronics', 'decor', 'other']
+        && data.condition in ['like_new', 'good', 'fair']
+        && options is list
+        && options.size() > 0
+        && options.toSet().size() == options.size()
+        && options.hasOnly(['free', 'sell', 'trade', 'bid'])
+        && ('sell' in options) == (price != null)
+        && (price == null || (price is int && price >= 1 && price <= 10000))
+        && ('bid' in options) == (bidDeadline != null)
+        && data.available_until is timestamp
+        && (bidDeadline == null || (bidDeadline is timestamp && bidDeadline < data.available_until))
+        && (data.get('trade_interests', null) == null || data.trade_interests is string)
+        && exists(/databases/$(database)/documents/campuses/$(data.campus_id)/areas/$(data.pickup_area_id));
+    }
+
+    // Deadlines can't be set in the past, but an unchanged one may have passed already.
+    function changedDeadlineIsAhead(field) {
+      return !(field in request.resource.data.diff(resource.data).affectedKeys())
+        || request.resource.data.get(field, null) == null
+        || request.resource.data[field] > request.time;
+    }
+
+    // Campuses and pickup spots are written from the Firebase console or an admin script.
+    match /campuses/{campusID} {
+      allow read: if signedIn();
+
+      match /areas/{areaID} {
+        allow read: if signedIn() && myCampusID() == campusID;
+      }
+    }
+
+    match /profiles/{userID} {
+      allow read: if signedIn()
+        && (request.auth.uid == userID || resource.data.campus_id == myCampusID());
+
+      // Signing up as a student: campus, role, and verification come from the verified email.
+      allow create: if signedIn()
+        && request.auth.uid == userID
+        && request.resource.data.keys().hasOnly(['id', 'campus_id', 'role', 'first_name',
+            'last_initial', 'class_year', 'verification', 'created_at'])
+        && request.resource.data.get('id', userID) == userID
+        && request.resource.data.role == 'student'
+        && request.resource.data.verification == 'student'
+        && request.resource.data.created_at == request.time
+        && verifiedEmailBelongsTo(request.resource.data.campus_id)
+        && validDisplayFields(request.resource.data);
+
+      allow update: if signedIn()
+        && request.auth.uid == userID
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['first_name', 'last_initial', 'class_year'])
+        && validDisplayFields(request.resource.data);
+    }
+
+    match /listings/{listingID} {
+      allow read: if signedIn()
+        && (resource.data.owner_id == request.auth.uid
+          || (resource.data.campus_id == myCampusID() && resource.data.status == 'active'));
+
+      // Community visibility stays off until community access ships.
+      allow create: if signedIn()
+        && request.resource.data.owner_id == request.auth.uid
+        && request.resource.data.campus_id == myCampusID()
+        && request.resource.data.get('id', listingID) == listingID
+        && request.resource.data.status == 'active'
+        && request.resource.data.visibility == 'campus_only'
+        && request.resource.data.created_at == request.time
+        && request.resource.data.available_until > request.time
+        && (request.resource.data.get('bid_deadline', null) == null
+          || request.resource.data.bid_deadline > request.time)
+        && validListing(request.resource.data);
+
+      // Status changes (reserved, passed down, withdrawn) come with the offer flow's backend.
+      allow update: if signedIn()
+        && resource.data.owner_id == request.auth.uid
+        && resource.data.status == 'active'
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['title', 'description', 'category', 'condition', 'options', 'price_dollars',
+              'bid_deadline', 'available_until', 'pickup_area_id', 'trade_interests'])
+        && changedDeadlineIsAhead('available_until')
+        && changedDeadlineIsAhead('bid_deadline')
+        && validListing(request.resource.data);
     }
   }
 }
