@@ -66,8 +66,9 @@ extension XCUIApplication {
     @MainActor
     func openFromProfile(_ title: String) {
         showProfile()
-        let row = buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 5), "Profile has no \(title) row")
+        // The "Needs your response" card can push these rows below the fold.
+        let row = scrollTo(buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch)
+        XCTAssertTrue(row.exists, "Profile has no \(title) row")
         row.tap()
         XCTAssertTrue(navigationBars[title].waitForExistence(timeout: 5), "\(title) didn't open")
     }

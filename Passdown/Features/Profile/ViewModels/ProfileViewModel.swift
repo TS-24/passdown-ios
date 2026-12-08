@@ -10,13 +10,24 @@ final class ProfileViewModel: ObservableObject {
     @Published private(set) var didFail = false
     /// Offers on my listings waiting for Accept or Decline, newest first, the same order as Activity.
     @Published private(set) var needsResponse: [ActivityItem] = []
+    /// A swipe-to-Decline that didn't go through; the offer stays on the card.
+    @Published private(set) var declineFailed = false
 
-    /// How many waiting offers the card shows before "See all".
+    /// Whether the card is opened past its first few offers ("Show 2 more").
+    @Published private(set) var showsAllNeedsResponse = false
+
+    /// How many waiting offers the card shows before "Show more".
     static let previewLimit = 3
 
     var needsResponseCount: Int { needsResponse.count }
-    var needsResponsePreview: [ActivityItem] { Array(needsResponse.prefix(Self.previewLimit)) }
-    var needsResponseOverflowCount: Int { max(0, needsResponse.count - Self.previewLimit) }
+    var visibleNeedsResponse: [ActivityItem] {
+        showsAllNeedsResponse ? needsResponse : Array(needsResponse.prefix(Self.previewLimit))
+    }
+    var hiddenNeedsResponseCount: Int { needsResponse.count - visibleNeedsResponse.count }
+
+    func toggleShowsAllNeedsResponse() {
+        showsAllNeedsResponse.toggle()
+    }
 
     let user: UserSummary
     private let profileService: PublicProfileServiceProtocol
@@ -71,6 +82,20 @@ final class ProfileViewModel: ObservableObject {
             Logger.network.error("Loading offers to answer failed: \(error.localizedDescription, privacy: .private)")
             needsResponse = []
         }
+    }
+
+    /// Declines a waiting offer straight from the card, then refreshes so it leaves.
+    func decline(_ item: ActivityItem) async {
+        guard case .receivedOffer(let offer) = item.destination else { return }
+        declineFailed = false
+        do {
+            try await offerService.declineOffer(id: offer.id)
+        } catch {
+            Logger.network.error("Declining from Profile failed: \(error.localizedDescription, privacy: .private)")
+            declineFailed = true
+            return
+        }
+        await loadNeedsResponse()
     }
 
     /// The other person in an exchange: the bidder if I sold, the seller if I bid.

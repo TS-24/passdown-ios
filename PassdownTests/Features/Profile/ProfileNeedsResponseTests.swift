@@ -14,20 +14,40 @@ struct ProfileNeedsResponseTests {
         #expect(dates == dates.sorted(by: >))
     }
 
-    @Test func previewShowsThreeAndCountsTheRest() async {
+    @Test func collapsedShowsThreeAndCountsTheRest() async {
         let viewModel = await loadedProfile()
 
-        #expect(viewModel.needsResponsePreview.count == 3)
-        #expect(viewModel.needsResponsePreview == Array(viewModel.needsResponse.prefix(3)))
-        #expect(viewModel.needsResponseOverflowCount == 2)
+        #expect(viewModel.visibleNeedsResponse == Array(viewModel.needsResponse.prefix(3)))
+        #expect(viewModel.hiddenNeedsResponseCount == 2)
+    }
+
+    /// "Show 2 more" opens the card in place, so every waiting offer can be answered from Profile.
+    @Test func expandingShowsEveryWaitingOffer() async {
+        let viewModel = await loadedProfile()
+
+        viewModel.toggleShowsAllNeedsResponse()
+
+        #expect(viewModel.visibleNeedsResponse == viewModel.needsResponse)
+        #expect(viewModel.hiddenNeedsResponseCount == 0)
+        #expect(viewModel.showsAllNeedsResponse)
+    }
+
+    @Test func collapsingGoesBackToThree() async {
+        let viewModel = await loadedProfile()
+
+        viewModel.toggleShowsAllNeedsResponse()
+        viewModel.toggleShowsAllNeedsResponse()
+
+        #expect(viewModel.visibleNeedsResponse.count == 3)
+        #expect(viewModel.hiddenNeedsResponseCount == 2)
     }
 
     @Test func noWaitingOffersMeansEmptyCard() async {
         let viewModel = await loadedProfile(offerService: MockOfferService())
 
         #expect(viewModel.needsResponse.isEmpty)
-        #expect(viewModel.needsResponsePreview.isEmpty)
-        #expect(viewModel.needsResponseOverflowCount == 0)
+        #expect(viewModel.visibleNeedsResponse.isEmpty)
+        #expect(viewModel.hiddenNeedsResponseCount == 0)
     }
 
     @Test func failedOfferLoadLeavesCardEmpty() async {
@@ -56,6 +76,28 @@ struct ProfileNeedsResponseTests {
         #expect(!viewModel.needsResponse.contains { $0.id == first.id })
     }
 
+    /// Swiping a row and tapping Decline answers the offer without leaving Profile.
+    @Test func declineFromProfileRemovesTheOffer() async throws {
+        let viewModel = await loadedProfile()
+        let first = try #require(viewModel.needsResponse.first)
+
+        await viewModel.decline(first)
+
+        #expect(viewModel.needsResponse.count == 4)
+        #expect(!viewModel.needsResponse.contains { $0.id == first.id })
+        #expect(viewModel.declineFailed == false)
+    }
+
+    @Test func failedDeclineKeepsTheOfferAndSaysSo() async throws {
+        let viewModel = await loadedProfile(offerService: FailingOfferService(base: DummyBackend(), failsReceived: false, failsDecline: true))
+        let first = try #require(viewModel.needsResponse.first)
+
+        await viewModel.decline(first)
+
+        #expect(viewModel.needsResponse.contains { $0.id == first.id })
+        #expect(viewModel.declineFailed)
+    }
+
     private func loadedProfile(offerService: (any OfferServiceProtocol)? = nil) async -> ProfileViewModel {
         let backend = DummyBackend()
         let viewModel = makeProfile(backend: backend, offerService: offerService ?? backend)
@@ -71,19 +113,35 @@ struct ProfileNeedsResponseTests {
     }
 }
 
-/// Received offers can't be loaded; everything else behaves like an empty account.
+/// Forwards to a real offer service, except the calls a test makes fail.
 private actor FailingOfferService: OfferServiceProtocol {
     private struct OffersUnavailable: Error {}
-    private let empty = MockOfferService()
+    private let base: any OfferServiceProtocol
+    private let failsReceived: Bool
+    private let failsDecline: Bool
 
-    func receivedOffers() async throws -> [OfferSummary] { throw OffersUnavailable() }
-    func submitOffer(_ draft: OfferDraft) async throws -> OfferSummary { try await empty.submitOffer(draft) }
-    func acceptOffer(id: UUID) async throws -> OfferSummary { try await empty.acceptOffer(id: id) }
-    func declineOffer(id: UUID) async throws { try await empty.declineOffer(id: id) }
-    func withdrawOffer(id: UUID) async throws { try await empty.withdrawOffer(id: id) }
-    func withdrawListing(id: UUID) async throws { try await empty.withdrawListing(id: id) }
-    func sentOffers() async throws -> [OfferSummary] { try await empty.sentOffers() }
-    func receivedOffersByListing() async throws -> [ReceivedListing] { try await empty.receivedOffersByListing() }
-    func offers(forListing listingID: UUID) async throws -> [OfferSummary] { try await empty.offers(forListing: listingID) }
-    func markPassedDown(listingID: UUID) async throws -> PassedDownResult { try await empty.markPassedDown(listingID: listingID) }
+    init(base: any OfferServiceProtocol = MockOfferService(), failsReceived: Bool = true, failsDecline: Bool = false) {
+        self.base = base
+        self.failsReceived = failsReceived
+        self.failsDecline = failsDecline
+    }
+
+    func receivedOffers() async throws -> [OfferSummary] {
+        if failsReceived { throw OffersUnavailable() }
+        return try await base.receivedOffers()
+    }
+
+    func declineOffer(id: UUID) async throws {
+        if failsDecline { throw OffersUnavailable() }
+        try await base.declineOffer(id: id)
+    }
+
+    func submitOffer(_ draft: OfferDraft) async throws -> OfferSummary { try await base.submitOffer(draft) }
+    func acceptOffer(id: UUID) async throws -> OfferSummary { try await base.acceptOffer(id: id) }
+    func withdrawOffer(id: UUID) async throws { try await base.withdrawOffer(id: id) }
+    func withdrawListing(id: UUID) async throws { try await base.withdrawListing(id: id) }
+    func sentOffers() async throws -> [OfferSummary] { try await base.sentOffers() }
+    func receivedOffersByListing() async throws -> [ReceivedListing] { try await base.receivedOffersByListing() }
+    func offers(forListing listingID: UUID) async throws -> [OfferSummary] { try await base.offers(forListing: listingID) }
+    func markPassedDown(listingID: UUID) async throws -> PassedDownResult { try await base.markPassedDown(listingID: listingID) }
 }
