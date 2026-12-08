@@ -64,8 +64,7 @@ final class SafetyUITests: DummyDataUITestCase {
 
     @MainActor
     private func openChat(_ app: XCUIApplication, with name: String) {
-        XCTAssertTrue(app.tabBars.buttons["Activity"].waitForExistence(timeout: 10))
-        app.tabBars.buttons["Activity"].tap()
+        app.openFromProfile("Activity")
         app.buttons["Chats"].tap()
         let row = element(app, containing: name)
         XCTAssertTrue(row.waitForExistence(timeout: 5))

@@ -24,7 +24,7 @@ final class ExchangeLifecycleUITests: DummyDataUITestCase {
         XCTAssertTrue(element(app, containing: "Sounds good, see you then!").waitForExistence(timeout: 6), "The other side's reply didn't stream in")
         snapshot("chat")
 
-        app.tabBars.buttons["My listings"].tap()
+        app.openFromProfile("My listings")
         let markPassedDown = app.buttons["Mark Passed Down"].firstMatch
         XCTAssertTrue(markPassedDown.waitForExistence(timeout: 5))
         snapshot("my-listings-completion")
@@ -35,7 +35,7 @@ final class ExchangeLifecycleUITests: DummyDataUITestCase {
         XCTAssertTrue(element(app, containing: "useful items found another home").waitForExistence(timeout: 5))
         snapshot("my-listings-completed")
 
-        app.tabBars.buttons["Profile"].tap()
+        app.showProfile()
         XCTAssertTrue(element(app, containing: "exchanges").waitForExistence(timeout: 5))
         XCTAssertTrue(element(app, containing: "2").exists)
         snapshot("profile")

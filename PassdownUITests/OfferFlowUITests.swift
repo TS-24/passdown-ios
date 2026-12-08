@@ -45,7 +45,7 @@ final class OfferFlowUITests: DummyDataUITestCase {
         app.buttons["Submit offer"].tap()
         XCTAssertTrue(element(app, containing: "Offer sent").waitForExistence(timeout: 5))
 
-        app.tabBars.buttons["Activity"].tap()
+        app.openFromProfile("Activity")
         XCTAssertTrue(element(app, containing: "Adjustable desk lamp").waitForExistence(timeout: 5))
         snapshot("activity-sent")
     }

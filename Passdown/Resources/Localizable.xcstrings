@@ -259,6 +259,9 @@
     "Activity" : {
 
     },
+    "Add" : {
+
+    },
     "Add a note" : {
 
     },
@@ -499,9 +502,6 @@
     "Code expires in %@" : {
 
     },
-    "Coming soon" : {
-
-    },
     "Community member" : {
 
     },
@@ -591,9 +591,6 @@
 
     },
     "Couldn't send your offer" : {
-
-    },
-    "Create" : {
 
     },
     "Create listing" : {
@@ -1004,6 +1001,9 @@
 
     },
     "Offers you make keep their final status here." : {
+
+    },
+    "Offers, chats, and pickups" : {
 
     },
     "Offers, claims, and buy requests show up here." : {
@@ -1500,9 +1500,6 @@
     "This offer is gone" : {
 
     },
-    "This part of Passdown is on its way." : {
-
-    },
     "This part of Passdown isn't connected yet. Turn on dummy data to try it." : {
 
     },
@@ -1690,6 +1687,9 @@
     "What would you take in trade? (optional)" : {
 
     },
+    "What you're passing down" : {
+
+    },
     "When an offer is accepted, your chat opens here." : {
 
     },
@@ -1792,7 +1792,7 @@
     "Your %@ for" : {
 
     },
-    "Your %@ is live. Find it under My listings." : {
+    "Your %@ is live in Discover. Manage it from Profile, under My listings." : {
 
     },
     "Your %@ is updated." : {

@@ -50,6 +50,7 @@ final class SavedSearchesUITests: DummyDataUITestCase {
     private func openSavedSearches(_ app: XCUIApplication) {
         XCTAssertTrue(app.tabBars.buttons["Profile"].waitForExistence(timeout: 10))
         app.tabBars.buttons["Profile"].tap()
+        app.swipeUp()
         element(app, containing: "Saved searches").tap()
         XCTAssertTrue(app.navigationBars["Saved searches"].waitForExistence(timeout: 5))
     }

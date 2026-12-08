@@ -1,24 +1,22 @@
 import Foundation
 
 enum AppTab: Hashable, CaseIterable, Identifiable {
-    case discover, activity, create, myListings, profile
+    case discover, add, profile
 
     var id: Self { self }
 
-    /// Community members can't list, so they get no Create or My listings.
+    /// Community members can't list, so they get no Add tab. My listings and Activity live inside Profile.
     static func tabs(for role: Profile.Role) -> [AppTab] {
         switch role {
         case .student: allCases
-        case .community: [.discover, .activity, .profile]
+        case .community: [.discover, .profile]
         }
     }
 
     var title: LocalizedStringResource {
         switch self {
         case .discover: "Discover"
-        case .activity: "Activity"
-        case .create: "Create"
-        case .myListings: "My listings"
+        case .add: "Add"
         case .profile: "Profile"
         }
     }
@@ -26,9 +24,7 @@ enum AppTab: Hashable, CaseIterable, Identifiable {
     var systemImage: String {
         switch self {
         case .discover: "house"
-        case .activity: "arrow.triangle.2.circlepath"
-        case .create: "plus"
-        case .myListings: "list.bullet"
+        case .add: "plus"
         case .profile: "person.crop.circle"
         }
     }
