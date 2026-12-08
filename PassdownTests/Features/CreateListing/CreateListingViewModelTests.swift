@@ -37,6 +37,16 @@ struct CreateListingViewModelTests {
         #expect(viewModel.canContinue)
     }
 
+    @Test func itemStepContinuesWithoutAPickupSpot() {
+        let viewModel = makeViewModel()
+        viewModel.draft.title = "Futon"
+        viewModel.draft.category = .furniture
+        viewModel.draft.step = .item
+
+        #expect(viewModel.canContinue)
+        #expect(viewModel.errors(for: .deadlines).contains(.missingPickupSpot))
+    }
+
     @Test func deselectingSellClearsPriceError() {
         let viewModel = makeViewModel()
 

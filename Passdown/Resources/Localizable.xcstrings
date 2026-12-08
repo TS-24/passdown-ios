@@ -361,9 +361,6 @@
     "Add cash (optional)" : {
 
     },
-    "After this time the listing comes down on its own." : {
-
-    },
     "Alerts are off" : {
 
     },
@@ -674,6 +671,9 @@
 
     },
     "Current photo kept" : {
+
+    },
+    "Deadlines" : {
 
     },
     "Decline" : {
@@ -1170,6 +1170,9 @@
 
     },
     "Pick a category." : {
+
+    },
+    "Pick a public spot for pickup. After the deadline the listing comes down on its own." : {
 
     },
     "Pick a time in the future." : {
@@ -1794,10 +1797,10 @@
     "What you're passing down" : {
 
     },
-    "When does it need to go?" : {
+    "When someone lists something that fits, it shows up here." : {
 
     },
-    "When someone lists something that fits, it shows up here." : {
+    "Where and when?" : {
 
     },
     "Who can see it?" : {
