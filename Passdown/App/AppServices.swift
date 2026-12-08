@@ -1,7 +1,8 @@
+import FirebaseCore
 import Foundation
 import OSLog
 
-/// The services the running app talks to: Supabase, or in-memory dummy data for trying the UI
+/// The services the running app talks to: Firebase, or in-memory dummy data for trying the UI
 /// without a backend (`USE_DUMMY_DATA = YES` in Config/Debug.xcconfig).
 struct AppServices: Sendable {
     let auth: any AuthServiceProtocol
@@ -24,8 +25,12 @@ struct AppServices: Sendable {
             infoValue: Bundle.main.object(forInfoDictionaryKey: "UseDummyData") as? String,
             launchArguments: ProcessInfo.processInfo.arguments
         )
-        guard useDummyData else { return live() }
-        Logger.app.notice("Using dummy data; Supabase is not contacted")
+        guard useDummyData else {
+            // Only live mode needs GoogleService-Info.plist, so dummy mode and tests run without it.
+            FirebaseApp.configure()
+            return live()
+        }
+        Logger.app.notice("Using dummy data; Firebase is not contacted")
         return dummy()
     }()
 
