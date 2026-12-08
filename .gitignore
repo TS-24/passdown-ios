@@ -14,6 +14,8 @@ Config/Release.xcconfig
 
 # Firebase: download the app's config from the Firebase console (see README)
 Passdown/Resources/GoogleService-Info.plist
+# Service-account keys for firebase/seed.js, in case one lands in the repo by mistake
+*-firebase-adminsdk-*.json
 firebase/node_modules/
 *-debug.log
 

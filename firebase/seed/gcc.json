@@ -1,0 +1,15 @@
+[
+  {
+    "id": "60E48CF6-0EC2-43E9-9F9E-EC573DDCD71F",
+    "name": "Grove City College",
+    "email_domains": ["gcc.edu"],
+    "time_zone": "America/New_York",
+    "center_lat": 41.1558,
+    "center_lng": -80.0810,
+    "areas": [
+      { "id": "35D4BE4E-1026-4ECE-B391-7C045B38609A", "name": "Breen Student Union", "lat": 41.1560, "lng": -80.0805 },
+      { "id": "F92DE21B-8B88-4B16-9C67-FCD5171F6CF1", "name": "Buhl Library", "lat": 41.1553, "lng": -80.0812 },
+      { "id": "8DE4C0F3-80BC-456B-BF23-183BEE7BCFFD", "name": "Harbison Chapel", "lat": 41.1565, "lng": -80.0815 }
+    ]
+  }
+]
