@@ -1,0 +1,6 @@
+// Copy this file to Debug.xcconfig and Release.xcconfig (both git-ignored) and fill in real values.
+// "//" starts a comment in .xcconfig files, so URLs put $() between the two slashes.
+SUPABASE_URL = http:/$()/127.0.0.1:54321
+SUPABASE_ANON_KEY = replace-with-your-anon-key
+// YES runs the app on in-memory sample data without contacting Supabase. UI tests ignore it.
+USE_DUMMY_DATA = YES

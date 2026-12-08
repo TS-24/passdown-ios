@@ -1,0 +1,21 @@
+# macOS
+.DS_Store
+
+# Xcode
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+
+# Secrets: copy Config/Example.xcconfig to these locally
+Config/Debug.xcconfig
+Config/Release.xcconfig
+
+# Supabase local state
+supabase/.branches/
+supabase/.temp/
+supabase/functions/.env
+.env
+
+# Agent scratch
+.superpowers/
