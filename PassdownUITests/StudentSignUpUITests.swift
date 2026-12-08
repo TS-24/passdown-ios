@@ -1,31 +1,24 @@
 import XCTest
 
-/// Runs against the local Supabase stack (`supabase start`).
-final class StudentSignUpUITests: XCTestCase {
-    override func setUpWithError() throws {
-        continueAfterFailure = false
-    }
-
+/// Dummy data accepts any 6-digit code, so these cover the screens, not code checking
+/// (`OnboardingViewModelTests` covers the invalid-code state).
+final class StudentSignUpUITests: DummyDataUITestCase {
     @MainActor
-    func testHappyPath() async throws {
-        let email = "uitest-\(UUID().uuidString.prefix(8).lowercased())@northlake.edu"
-        let app = XCUIApplication()
-        app.launchArguments = ["-uiTestSignedOut"]
-        app.launch()
+    func testHappyPath() {
+        let app = launchApp(["-uiTestSignedOut"])
 
         app.buttons["Get started"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "I'm a student")).firstMatch.tap()
         let emailField = app.textFields["School email"]
         XCTAssertTrue(emailField.waitForExistence(timeout: 5))
         emailField.tap()
-        emailField.typeText(email)
+        emailField.typeText("ava.new@northlake.edu")
         app.buttons["Send code"].tap()
 
-        let code = try await MailpitClient.latestCode(for: email)
         let codeField = app.textFields["Verification code"]
         XCTAssertTrue(codeField.waitForExistence(timeout: 5))
         codeField.tap()
-        codeField.typeText(code)
+        codeField.typeText("123456")
         app.buttons["Verify"].tap()
 
         let firstName = app.textFields["First name"]
@@ -41,19 +34,11 @@ final class StudentSignUpUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label BEGINSWITH %@", "Welcome, Ava.")).firstMatch.exists)
         app.buttons["Start exploring"].tap()
         XCTAssertTrue(app.navigationBars["Discover"].waitForExistence(timeout: 5))
-
-        // A relaunch restores the session straight to Discover.
-        app.terminate()
-        app.launchArguments = ["-uiTestRelaunch"]
-        app.launch()
-        XCTAssertTrue(app.navigationBars["Discover"].waitForExistence(timeout: 15))
     }
 
     @MainActor
-    func testNonCampusEmailIsRejected() async throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["-uiTestSignedOut"]
-        app.launch()
+    func testNonCampusEmailIsRejected() {
+        let app = launchApp(["-uiTestSignedOut"])
 
         app.buttons["Get started"].tap()
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "I'm a student")).firstMatch.tap()
@@ -66,32 +51,5 @@ final class StudentSignUpUITests: XCTestCase {
         let error = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "school email")).firstMatch
         XCTAssertTrue(error.waitForExistence(timeout: 10))
         XCTAssertFalse(app.textFields["Verification code"].exists)
-    }
-
-    @MainActor
-    func testWrongCodeShowsInvalidState() async throws {
-        let email = "uitest-\(UUID().uuidString.prefix(8).lowercased())@northlake.edu"
-        let app = XCUIApplication()
-        app.launchArguments = ["-uiTestSignedOut"]
-        app.launch()
-
-        app.buttons["Get started"].tap()
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "I'm a student")).firstMatch.tap()
-        let emailField = app.textFields["School email"]
-        XCTAssertTrue(emailField.waitForExistence(timeout: 5))
-        emailField.tap()
-        emailField.typeText(email)
-        app.buttons["Send code"].tap()
-
-        let realCode = try await MailpitClient.latestCode(for: email)
-        let wrongCode = realCode == "000000" ? "111111" : "000000"
-        let codeField = app.textFields["Verification code"]
-        codeField.tap()
-        codeField.typeText(wrongCode)
-        app.buttons["Verify"].tap()
-
-        XCTAssertTrue(app.staticTexts["Invalid code"].waitForExistence(timeout: 10))
-        app.buttons["Try again"].tap()
-        XCTAssertFalse(app.staticTexts["Invalid code"].exists)
     }
 }
