@@ -22,6 +22,7 @@ struct BackendNotBuiltService: FeedServiceProtocol, PublicProfileServiceProtocol
     func withdrawListing(id: UUID) async throws { throw BackendError.notBuiltYet }
     func sentOffers() async throws -> [OfferSummary] { throw BackendError.notBuiltYet }
     func receivedOffersByListing() async throws -> [ReceivedListing] { throw BackendError.notBuiltYet }
+    func receivedOffers() async throws -> [OfferSummary] { throw BackendError.notBuiltYet }
     func offers(forListing listingID: UUID) async throws -> [OfferSummary] { throw BackendError.notBuiltYet }
     func markPassedDown(listingID: UUID) async throws -> PassedDownResult { throw BackendError.notBuiltYet }
 

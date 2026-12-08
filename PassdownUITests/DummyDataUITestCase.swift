@@ -66,5 +66,15 @@ extension XCUIApplication {
         }
     }
 
+    /// Lists only build rows on screen, so swipe until the element appears.
+    @MainActor
+    func scrollTo(_ element: XCUIElement) -> XCUIElement {
+        for _ in 0..<Self.maxSwipes where !element.waitForExistence(timeout: 1) {
+            swipeUp()
+        }
+        return element
+    }
+
     private static let maxBackTaps = 4
+    private static let maxSwipes = 6
 }

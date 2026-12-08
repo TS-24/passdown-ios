@@ -178,7 +178,7 @@ struct DummyBackendSafetyTests {
 struct ProfileViewModelTests {
     @Test func loadsStatsAndExchangesToRate() async throws {
         let backend = DummyBackend()
-        let viewModel = ProfileViewModel(user: UserSummary(PreviewData.jordan), profileService: backend, safetyService: backend, savedSearchService: backend)
+        let viewModel = ProfileViewModel(user: UserSummary(PreviewData.jordan), profileService: backend, safetyService: backend, savedSearchService: backend, offerService: backend)
 
         await viewModel.load()
 

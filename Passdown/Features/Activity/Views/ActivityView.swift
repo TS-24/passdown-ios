@@ -5,49 +5,43 @@ struct SentOfferRoute: Hashable {
     let offerID: UUID
 }
 
-/// Offers I sent, offers on my listings, and chats. Pushed from Profile, whose stack registers the listing destinations.
+/// What needs your response, what's waiting on someone else, what's ready for pickup, and what's done.
+/// Pushed from Profile, whose stack registers the listing and chat destinations.
 struct ActivityView: View {
     @StateObject private var viewModel: ActivityViewModel
     @State private var linkedOffer: SentOfferRoute?
     /// `.task` runs again after popping back, so the link opens only once.
     @State private var didOpenLink = false
     private let linkedOfferID: UUID?
+    private let services: AppServices
 
     /// `linkedOfferID` opens that sent offer right away, for a notification or link.
-    init(viewModel: @autoclosure @escaping () -> ActivityViewModel, linkedOfferID: UUID? = nil) {
+    init(viewModel: @autoclosure @escaping () -> ActivityViewModel, services: AppServices, linkedOfferID: UUID? = nil) {
         _viewModel = StateObject(wrappedValue: viewModel())
+        self.services = services
         self.linkedOfferID = linkedOfferID
     }
 
     var body: some View {
-        VStack(spacing: Spacing.sm) {
-            Picker(selection: $viewModel.segment) {
-                Text("Sent").tag(ActivityViewModel.Segment.sent)
-                Text("Received").tag(ActivityViewModel.Segment.received)
-                Text("Chats").tag(ActivityViewModel.Segment.chats)
-            } label: {
-                Text("Show")
+        ActivityContent(viewModel: viewModel)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(Color.canvas)
+            .navigationTitle(Text("Activity"))
+            .navigationDestination(for: SentOfferRoute.self) { route in
+                SentOfferDetailView(offerID: route.offerID, viewModel: viewModel)
             }
-            .pickerStyle(.segmented)
-            .padding(.horizontal, Spacing.md)
-            ActivityContent(viewModel: viewModel)
-                .frame(maxHeight: .infinity)
-        }
-        .background(Color.canvas)
-        .navigationTitle(Text("Activity"))
-        .navigationDestination(for: SentOfferRoute.self) { route in
-            SentOfferDetailView(offerID: route.offerID, viewModel: viewModel)
-        }
-        .navigationDestination(item: $linkedOffer) { route in
-            SentOfferDetailView(offerID: route.offerID, viewModel: viewModel)
-        }
-        .task {
-            await viewModel.load()
-            guard let linkedOfferID, !didOpenLink else { return }
-            didOpenLink = true
-            viewModel.segment = .sent
-            linkedOffer = SentOfferRoute(offerID: linkedOfferID)
-        }
+            .navigationDestination(for: ReceivedOfferRoute.self) { route in
+                ReviewOfferView(offer: route.offer, services: services)
+            }
+            .navigationDestination(item: $linkedOffer) { route in
+                SentOfferDetailView(offerID: route.offerID, viewModel: viewModel)
+            }
+            .task {
+                await viewModel.load()
+                guard let linkedOfferID, !didOpenLink else { return }
+                didOpenLink = true
+                linkedOffer = SentOfferRoute(offerID: linkedOfferID)
+            }
     }
 }
 
@@ -55,109 +49,79 @@ private struct ActivityContent: View {
     @ObservedObject var viewModel: ActivityViewModel
 
     var body: some View {
-        switch (viewModel.loadState, viewModel.segment) {
-        case (.loading, _) where viewModel.sent.isEmpty && viewModel.received.isEmpty:
+        switch viewModel.loadState {
+        case .loading where viewModel.sections.isEmpty:
             ProgressView()
-        case (.failed, _) where viewModel.sent.isEmpty && viewModel.received.isEmpty:
+        case .failed where viewModel.sections.isEmpty:
             StateView(kind: .error, title: "Couldn't load your activity", message: "Check your connection and try again.", actionTitle: "Retry") {
                 Task { await viewModel.load() }
             }
-        case (_, .sent):
-            SentOffersList(viewModel: viewModel)
-        case (_, .received):
-            ReceivedList(viewModel: viewModel)
-        case (_, .chats):
-            ChatList(viewModel: viewModel)
-        }
-    }
-}
-
-private struct SentOffersList: View {
-    @ObservedObject var viewModel: ActivityViewModel
-
-    var body: some View {
-        VStack(spacing: Spacing.xs) {
-            FilterChipBar(chips: ActivityViewModel.SentFilter.allCases.map { FilterChip(value: $0, title: $0.title) }, selection: $viewModel.sentFilter)
-            if viewModel.filteredSent.isEmpty {
-                StateView(kind: .empty, title: "No offers here", message: "Offers you make keep their final status here.", systemImage: "paperplane")
-                    .frame(maxHeight: .infinity)
-            } else {
-                List(viewModel.filteredSent) { offer in
-                    NavigationLink(value: SentOfferRoute(offerID: offer.id)) {
-                        StatusListRow(
-                            title: Text(verbatim: offer.listing.listing.title),
-                            detail: Text(verbatim: offer.bidderStatusText),
-                            thumbnail: ListingThumbnail(url: offer.listing.coverPhotoURL, category: offer.listing.listing.category, tint: offer.listing.listing.sortedOptions.first ?? .free),
-                            isMuted: ActivityViewModel.SentFilter.closed.includes(offer.offer.status)
-                        ) {
-                            OfferStatusBadge(status: offer.offer.status)
-                        }
+        case _ where viewModel.sections.isEmpty:
+            StateView(kind: .empty, title: "Nothing needs you right now", message: "Offers you send or receive, and pickups you plan, show up here.", systemImage: "tray")
+        default:
+            List(viewModel.sections) { section in
+                Section {
+                    ForEach(section.items) { item in
+                        ActivityLink(item: item)
                     }
-                }
-                .refreshable { await viewModel.load() }
-            }
-        }
-    }
-}
-
-private struct ReceivedList: View {
-    @ObservedObject var viewModel: ActivityViewModel
-
-    var body: some View {
-        if viewModel.received.isEmpty {
-            StateView(kind: .empty, title: "No offers on your listings yet", message: "Offers, claims, and buy requests show up here.", systemImage: "tray")
-        } else {
-            List(viewModel.received) { received in
-                NavigationLink(value: OfferBoardRoute(listing: received.listing)) {
-                    StatusListRow(
-                        title: Text(verbatim: received.listing.listing.title),
-                        detail: received.pendingCount > 0 ? Text("^[\(received.pendingCount) pending offer](inflect: true)") : Text("No pending offers"),
-                        thumbnail: ListingThumbnail(url: received.listing.coverPhotoURL, category: received.listing.listing.category, tint: received.listing.listing.sortedOptions.first ?? .free)
-                    ) {
-                        if received.listing.listing.status == .reserved {
-                            TagBadge("Pending trade", systemImage: "clock", tone: .deadline)
-                        }
-                    }
+                } header: {
+                    Text(section.kind.title)
+                        .font(.passdownHeadline)
+                        .foregroundStyle(Color.ink)
+                        .textCase(nil)
+                        .accessibilityAddTraits(.isHeader)
                 }
             }
+            .scrollContentBackground(.hidden)
             .refreshable { await viewModel.load() }
         }
     }
 }
 
-private struct ChatList: View {
-    @ObservedObject var viewModel: ActivityViewModel
+private struct ActivityLink: View {
+    let item: ActivityItem
 
     var body: some View {
-        if viewModel.chats.isEmpty {
-            StateView(kind: .empty, title: "No chats yet", message: "When an offer is accepted, your chat opens here.", systemImage: "bubble.left.and.bubble.right")
-        } else {
-            List(viewModel.chats) { chat in
-                NavigationLink(value: ChatRoute.chat(chat.id)) {
-                    ChatListRow(chat: chat)
-                }
-            }
-            .refreshable { await viewModel.load() }
+        switch item.destination {
+        case .receivedOffer(let offer):
+            NavigationLink(value: ReceivedOfferRoute(offer: offer)) { ActivityRow(item: item) }
+        case .sentOffer(let offerID):
+            NavigationLink(value: SentOfferRoute(offerID: offerID)) { ActivityRow(item: item) }
+        case .chat(let chatID):
+            NavigationLink(value: ChatRoute.chat(chatID)) { ActivityRow(item: item) }
         }
     }
 }
 
-private struct ChatListRow: View {
-    let chat: ChatSummary
+/// Item name first, then what happened, then a labeled status and the one next step.
+private struct ActivityRow: View {
+    let item: ActivityItem
 
     var body: some View {
-        HStack(spacing: Spacing.sm) {
-            AvatarView(initials: chat.otherPerson.initials)
-            VStack(alignment: .leading, spacing: Spacing.xxs) {
-                Text(verbatim: chat.otherPerson.displayName).font(.passdownHeadline)
-                Text(verbatim: chat.offer.chatContextText)
-                    .font(.passdownFootnote)
-                    .foregroundStyle(Color.muted)
-                if let lastMessage = chat.lastMessage {
-                    Text(verbatim: lastMessage.body)
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            HStack(alignment: .top, spacing: Spacing.sm) {
+                ListingThumbnail(url: item.thumbnail.coverPhotoURL, category: item.thumbnail.listing.category, tint: item.thumbnail.listing.sortedOptions.first ?? .free)
+                    .frame(width: Size.thumbnail, height: Size.thumbnail)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
+                    Text(verbatim: item.title)
+                        .font(.passdownHeadline)
+                        .foregroundStyle(Color.ink)
+                    Text(verbatim: item.detail)
                         .font(.passdownSubheadline)
                         .foregroundStyle(Color.ink)
-                        .lineLimit(1)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.xs) {
+                    ActivityStatusBadge(status: item.status)
+                    Spacer(minLength: Spacing.xs)
+                    ActionCapsule(title: item.actionTitle)
+                }
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    ActivityStatusBadge(status: item.status)
+                    ActionCapsule(title: item.actionTitle)
                 }
             }
         }
@@ -166,13 +130,44 @@ private struct ChatListRow: View {
     }
 }
 
-extension ActivityViewModel.SentFilter {
-    var title: Text {
+private struct ActionCapsule: View {
+    let title: String
+
+    var body: some View {
+        Text(verbatim: title)
+            .font(.passdownSubheadlineEmphasized)
+            .foregroundStyle(Color.onBrand)
+            .padding(.horizontal, Spacing.md)
+            .frame(minHeight: Size.minTapTarget)
+            .background(Color.brand, in: Capsule())
+    }
+}
+
+/// The status in words with an icon, so color is never the only signal.
+private struct ActivityStatusBadge: View {
+    let status: ActivityItem.Status
+
+    var body: some View {
+        switch status {
+        case .needsResponse: TagBadge("Needs your reply", systemImage: "exclamationmark.circle", tone: .deadline)
+        case .waiting: TagBadge("Waiting", systemImage: "hourglass", tone: .neutral)
+        case .accepted: TagBadge("Accepted", systemImage: "checkmark.circle", tone: .brand)
+        case .passedDown: TagBadge("Passed down", systemImage: "checkmark.seal", tone: .trust)
+        case .notChosen: TagBadge("Not chosen", systemImage: "xmark.circle", tone: .neutral)
+        case .declined: TagBadge("Declined", systemImage: "xmark.circle", tone: .neutral)
+        case .withdrawn: TagBadge("Withdrawn", systemImage: "arrow.uturn.backward", tone: .neutral)
+        case .unavailable: TagBadge("Unavailable", systemImage: "exclamationmark.triangle", tone: .neutral)
+        }
+    }
+}
+
+extension ActivitySection.Kind {
+    var title: LocalizedStringResource {
         switch self {
-        case .all: Text("All")
-        case .pending: Text("Pending")
-        case .accepted: Text("Accepted")
-        case .closed: Text("Closed")
+        case .needsResponse: "Needs your response"
+        case .waitingForReply: "Waiting for a reply"
+        case .readyForPickup: "Ready for pickup"
+        case .done: "Done"
         }
     }
 }
@@ -181,7 +176,7 @@ extension ActivityViewModel.SentFilter {
 private func previewActivity() -> some View {
     let services = AppServices.dummy()
     return NavigationStack {
-        ActivityView(viewModel: ActivityViewModel(offerService: services.offers, chatService: services.chats))
+        ActivityView(viewModel: ActivityViewModel(offerService: services.offers, chatService: services.chats), services: services)
             .listingDestinations(viewer: PreviewData.jordan, services: services)
     }
 }

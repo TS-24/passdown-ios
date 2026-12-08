@@ -9,6 +9,8 @@ protocol OfferServiceProtocol: Sendable {
     func withdrawListing(id: UUID) async throws
     func sentOffers() async throws -> [OfferSummary]
     func receivedOffersByListing() async throws -> [ReceivedListing]
+    /// Every offer on my listings, newest first.
+    func receivedOffers() async throws -> [OfferSummary]
     func offers(forListing listingID: UUID) async throws -> [OfferSummary]
     /// The seller confirms the exchange happened: closes the listing and every item in the accepted trade.
     func markPassedDown(listingID: UUID) async throws -> PassedDownResult

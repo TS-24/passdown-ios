@@ -4,6 +4,8 @@ import SwiftUI
 struct OfferDetailView: View {
     let offerID: UUID
     @ObservedObject var viewModel: OfferBoardViewModel
+    /// From the board, an accepted offer pops back under the Accepted screen. Opened alone, it stays put.
+    var popsOnAccept = true
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -30,7 +32,7 @@ struct OfferDetailView: View {
         // Once accepted, this offer is settled: pop back under the Accepted screen so closing it, or
         // opening the chat, starts from the board.
         .onChange(of: viewModel.acceptedOffer) { _, accepted in
-            if accepted != nil { dismiss() }
+            if accepted != nil && popsOnAccept { dismiss() }
         }
     }
 

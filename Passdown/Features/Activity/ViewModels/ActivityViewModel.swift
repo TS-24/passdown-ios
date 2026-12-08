@@ -2,26 +2,16 @@ import Combine
 import Foundation
 import OSLog
 
-/// The Activity tab: offers I sent, offers on my listings, and (phase 6) chats.
+/// Activity at a glance: what needs your response, what's waiting on someone else, what's ready for pickup, and what's done.
 @MainActor
 final class ActivityViewModel: ObservableObject {
-    enum Segment: Hashable, CaseIterable {
-        case sent, received, chats
-    }
-
-    enum SentFilter: Hashable, CaseIterable {
-        case all, pending, accepted, closed
-    }
-
     enum LoadState: Equatable {
         case loading, loaded, failed
     }
 
-    @Published var segment: Segment = .sent
-    @Published var sentFilter: SentFilter = .all
+    @Published private(set) var sections: [ActivitySection] = []
+    /// Kept for the sent offer screen, which reads and withdraws from here.
     @Published private(set) var sent: [OfferSummary] = []
-    @Published private(set) var received: [ReceivedListing] = []
-    @Published private(set) var chats: [ChatSummary] = []
     @Published private(set) var loadState: LoadState = .loading
 
     private let offerService: OfferServiceProtocol
@@ -32,17 +22,15 @@ final class ActivityViewModel: ObservableObject {
         self.chatService = chatService
     }
 
-    var filteredSent: [OfferSummary] {
-        sent.filter { sentFilter.includes($0.offer.status) }
-    }
-
     func load() async {
-        if sent.isEmpty && received.isEmpty { loadState = .loading }
+        if sections.isEmpty { loadState = .loading }
         do {
             async let sentOffers = offerService.sentOffers()
-            async let receivedListings = offerService.receivedOffersByListing()
+            async let receivedOffers = offerService.receivedOffers()
             async let chatList = chatService.chats()
-            (sent, received, chats) = try await (sentOffers, receivedListings, chatList)
+            let (sent, received, chats) = try await (sentOffers, receivedOffers, chatList)
+            self.sent = sent
+            sections = Self.sections(from: Self.items(received: received, sent: sent, chats: chats))
             loadState = .loaded
         } catch {
             Logger.network.error("Loading activity failed: \(error.localizedDescription, privacy: .private)")
@@ -58,16 +46,19 @@ final class ActivityViewModel: ObservableObject {
             Logger.network.error("Withdrawing an offer failed: \(error.localizedDescription, privacy: .private)")
         }
     }
-}
 
-extension ActivityViewModel.SentFilter {
-    /// "Closed" covers every way an offer can end without winning.
-    func includes(_ status: OfferStatus) -> Bool {
-        switch self {
-        case .all: true
-        case .pending: status == .pending
-        case .accepted: status == .accepted
-        case .closed: [.closed, .declined, .withdrawn, .unavailable].contains(status)
-        }
+    /// Accepted offers show up through their chat, so the sent list only adds pending and finished ones.
+    static func items(received: [OfferSummary], sent: [OfferSummary], chats: [ChatSummary]) -> [ActivityItem] {
+        let needsResponse = received
+            .filter(\.needsSellerResponse)
+            .map(ActivityItem.incoming)
+        let sentItems = sent.filter { $0.offer.status != .accepted }.map(ActivityItem.sent)
+        return needsResponse + sentItems + chats.map(ActivityItem.exchange)
+    }
+
+    private static func sections(from items: [ActivityItem]) -> [ActivitySection] {
+        Dictionary(grouping: items, by: \.status.section)
+            .map { kind, items in ActivitySection(kind: kind, items: items.sorted { $0.date > $1.date }) }
+            .sorted { $0.kind < $1.kind }
     }
 }

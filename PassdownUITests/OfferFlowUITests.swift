@@ -46,7 +46,8 @@ final class OfferFlowUITests: DummyDataUITestCase {
         XCTAssertTrue(element(app, containing: "Offer sent").waitForExistence(timeout: 5))
 
         app.openFromProfile("Activity")
-        XCTAssertTrue(element(app, containing: "Adjustable desk lamp").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.scrollTo(element(app, containing: "You offered your 24\" monitor with HDMI cable + $10 for Marcus's adjustable desk lamp")).exists)
+        XCTAssertTrue(element(app, containing: "Waiting for a reply").exists)
         snapshot("activity-sent")
     }
 
