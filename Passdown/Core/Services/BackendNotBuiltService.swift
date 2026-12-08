@@ -10,23 +10,7 @@ enum BackendError: LocalizedError {
 
 /// Stands in for the Firebase services that don't exist yet, so live mode shows an error state
 /// instead of crashing. Dummy-data mode uses `DummyBackend` instead.
-struct BackendNotBuiltService: AuthServiceProtocol, ProfileServiceProtocol, ListingServiceProtocol, CampusServiceProtocol, FeedServiceProtocol, PublicProfileServiceProtocol, OfferServiceProtocol, ChatServiceProtocol, CommunityServiceProtocol, SafetyServiceProtocol, SearchServiceProtocol, SavedSearchServiceProtocol {
-    func sendEmailCode(to email: String) async throws { throw BackendError.notBuiltYet }
-    func verifyEmailCode(email: String, code: String) async throws -> Profile? { throw BackendError.notBuiltYet }
-    /// Nobody is signed in, so the app opens on onboarding.
-    func currentSession() async -> AuthSession? { nil }
-    func signOut() async throws {}
-
-    func currentProfile() async throws -> Profile? { throw BackendError.notBuiltYet }
-    func completeProfile(firstName: String, lastInitial: String, classYear: Int?) async throws -> Profile { throw BackendError.notBuiltYet }
-
-    func createListing(_ draft: ListingDraft) async throws -> Listing { throw BackendError.notBuiltYet }
-    func updateListing(_ draft: ListingDraft) async throws -> Listing { throw BackendError.notBuiltYet }
-    func myListings() async throws -> [Listing] { throw BackendError.notBuiltYet }
-    func uploadPhoto(_ data: Data, listingID: UUID) async throws -> String { throw BackendError.notBuiltYet }
-    func photoURLs(for storagePaths: [String]) async throws -> [String: URL] { throw BackendError.notBuiltYet }
-    func currentCampus() async throws -> Campus { throw BackendError.notBuiltYet }
-
+struct BackendNotBuiltService: FeedServiceProtocol, PublicProfileServiceProtocol, OfferServiceProtocol, ChatServiceProtocol, CommunityServiceProtocol, SafetyServiceProtocol, SearchServiceProtocol, SavedSearchServiceProtocol {
     func feed(_ request: FeedRequest) async throws -> FeedPage { throw BackendError.notBuiltYet }
     func listing(id: UUID) async throws -> FeedListing { throw BackendError.notBuiltYet }
     func publicProfile(userID: UUID) async throws -> PublicProfile { throw BackendError.notBuiltYet }
