@@ -39,7 +39,7 @@ service cloud.firestore {
       let bidDeadline = data.get('bid_deadline', null);
       return data.keys().hasOnly(['id', 'owner_id', 'campus_id', 'title', 'description', 'category',
           'condition', 'options', 'price_dollars', 'bid_deadline', 'available_until', 'pickup_area_id',
-          'visibility', 'status', 'created_at', 'trade_interests'])
+          'visibility', 'status', 'created_at', 'trade_interests', 'listing_photos'])
         && data.title is string
         && data.title.trim().size() >= 1
         && data.title.trim().size() <= 80
@@ -57,6 +57,9 @@ service cloud.firestore {
         && data.available_until is timestamp
         && (bidDeadline == null || (bidDeadline is timestamp && bidDeadline < data.available_until))
         && (data.get('trade_interests', null) == null || data.trade_interests is string)
+        // The create flow takes one photo.
+        && (data.get('listing_photos', null) == null
+          || (data.listing_photos is list && data.listing_photos.size() <= 1))
         && exists(/databases/$(database)/documents/campuses/$(data.campus_id)/areas/$(data.pickup_area_id));
     }
 
@@ -67,9 +70,10 @@ service cloud.firestore {
         || request.resource.data[field] > request.time;
     }
 
-    // Campuses and pickup spots are written from the Firebase console or an admin script.
+    // Campuses and pickup spots are written by firebase/seed.js. Sign-up checks the email's domain
+    // before an account exists, so campuses are public; pickup spots are not.
     match /campuses/{campusID} {
-      allow read: if signedIn();
+      allow read: if true;
 
       match /areas/{areaID} {
         allow read: if signedIn() && myCampusID() == campusID;
@@ -99,10 +103,13 @@ service cloud.firestore {
         && validDisplayFields(request.resource.data);
     }
 
+    function listingIsVisible(listing) {
+      return listing.owner_id == request.auth.uid
+        || (listing.campus_id == myCampusID() && listing.status == 'active');
+    }
+
     match /listings/{listingID} {
-      allow read: if signedIn()
-        && (resource.data.owner_id == request.auth.uid
-          || (resource.data.campus_id == myCampusID() && resource.data.status == 'active'));
+      allow read: if signedIn() && listingIsVisible(resource.data);
 
       // Community visibility stays off until community access ships.
       allow create: if signedIn()
@@ -123,10 +130,26 @@ service cloud.firestore {
         && resource.data.status == 'active'
         && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['title', 'description', 'category', 'condition', 'options', 'price_dollars',
-              'bid_deadline', 'available_until', 'pickup_area_id', 'trade_interests'])
+              'bid_deadline', 'available_until', 'pickup_area_id', 'trade_interests', 'listing_photos'])
         && changedDeadlineIsAhead('available_until')
         && changedDeadlineIsAhead('bid_deadline')
         && validListing(request.resource.data);
+    }
+
+    // JPEG bytes, because Cloud Storage needs the paid plan. A photo is uploaded before its listing
+    // exists, so until then only its owner can read it. Photos never change; a new photo is a new doc.
+    match /photos/{photoID} {
+      allow read: if signedIn()
+        && (resource.data.owner_id == request.auth.uid
+          || listingIsVisible(get(/databases/$(database)/documents/listings/$(resource.data.listing_id)).data));
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['owner_id', 'listing_id', 'data', 'created_at'])
+        && request.resource.data.owner_id == request.auth.uid
+        && request.resource.data.listing_id is string
+        && request.resource.data.data is bytes
+        && request.resource.data.data.size() <= 1000000
+        && request.resource.data.created_at == request.time;
     }
   }
 }
