@@ -26,16 +26,54 @@ struct DummyBackendFeedTests {
     }
 
     @Test func freeOnlyShowsFreeListings() async throws {
-        let items = try await allPages(DummyBackend(), request: FeedRequest(filter: .free, limit: 100))
+        let items = try await allPages(DummyBackend(), request: FeedRequest(filters: FeedFilters(maxPrice: 0), limit: 100))
 
         #expect(!items.isEmpty)
         #expect(items.allSatisfy { $0.listing.options.contains(.free) })
     }
 
     @Test func categoryFilterShowsThatCategory() async throws {
-        let items = try await allPages(DummyBackend(), request: FeedRequest(filter: .category(.furniture), limit: 100))
+        let items = try await allPages(DummyBackend(), request: FeedRequest(filters: FeedFilters(category: .furniture), limit: 100))
 
         #expect(Set(items.map(\.listing.title)) == ["Rolling desk chair", "Storage ottoman", "Bookshelf, 4 shelves"])
+    }
+
+    /// The brief's futon search: a word plus Furniture, $40 or less, and Fair. Each filter alone can rule it out.
+    @Test func searchTermCombinesWithCategoryPriceAndCondition() async throws {
+        let backend = DummyBackend()
+        let futon = try await backend.createListing(Self.futonDraft())
+
+        func results(_ filters: FeedFilters) async throws -> [UUID] {
+            try await allPages(backend, request: FeedRequest(filters: filters, query: "futon", limit: 100)).map(\.id)
+        }
+
+        #expect(try await results(FeedFilters(category: .furniture, maxPrice: 40, condition: .fair)) == [futon.id])
+        #expect(try await results(FeedFilters(category: .furniture, maxPrice: 39, condition: .fair)).isEmpty)
+        #expect(try await results(FeedFilters(category: .furniture, maxPrice: 40, condition: .good)).isEmpty)
+        #expect(try await results(FeedFilters(category: .decor, maxPrice: 40, condition: .fair)).isEmpty)
+    }
+
+    /// Trade-only and bid-only listings have no cash price, so a price filter never treats them as free.
+    @Test func priceFilterKeepsFreeAndSkipsListingsWithoutAPrice() async throws {
+        let items = try await allPages(DummyBackend(), request: FeedRequest(filters: FeedFilters(maxPrice: 100), limit: 100))
+
+        #expect(items.contains { $0.listing.title == "Rolling desk chair" })
+        #expect(items.contains { $0.listing.priceState == .free })
+        #expect(!items.contains { [.tradeOnly, .openToBids].contains($0.listing.priceState) })
+    }
+
+    private static func futonDraft() -> ListingDraft {
+        var draft = ListingDraft()
+        draft.uploadedPhotoPath = "seed/room.jpg"
+        draft.title = "Futon"
+        draft.category = .furniture
+        draft.condition = .fair
+        draft.pickupAreaID = PreviewData.northCampus.id
+        draft.options = [.sell, .trade]
+        draft.priceDollars = 40
+        draft.tradeInterests = "Computer accessories"
+        draft.availableUntil = .now.addingTimeInterval(3 * 86_400)
+        return draft
     }
 
     @Test func keywordMatchesTitleAndDescription() async throws {

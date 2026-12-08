@@ -39,6 +39,23 @@ class DummyDataUITestCase: XCTestCase {
     }
 
     @MainActor
+    /// Plain-language search starts from the sparkle button; Return in Discover's search field only filters the feed.
+    func describeAndSearch(_ app: XCUIApplication, _ query: String) {
+        let sparkle = app.buttons["Describe what you need"]
+        XCTAssertTrue(sparkle.waitForExistence(timeout: 10))
+        sparkle.tap()
+        let field = app.descendants(matching: .any).matching(NSPredicate(
+            format: "label == %@ AND (elementType == %d OR elementType == %d)", "Describe what you need",
+            XCUIElement.ElementType.textField.rawValue, XCUIElement.ElementType.textView.rawValue
+        )).firstMatch
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(query)
+        // The keyboard's key is also identified "Search", but labeled lowercase "search".
+        app.buttons.matching(NSPredicate(format: "label == %@", "Search")).firstMatch.tap()
+    }
+
+    @MainActor
     func button(_ app: XCUIApplication, startingWith title: String) -> XCUIElement {
         app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
     }

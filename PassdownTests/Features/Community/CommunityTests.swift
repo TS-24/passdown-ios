@@ -42,10 +42,6 @@ struct CommunityRulesTests {
         #expect(AppTab.tabs(for: .student) == [.discover, .add, .profile])
         #expect(AppTab.tabs(for: .community) == [.discover, .profile])
     }
-
-    @Test func communityFeedChips() {
-        #expect(FeedFilter.chips(for: .community) == [.all, .free, .maxPrice(20), .category(.furniture)])
-    }
 }
 
 @MainActor

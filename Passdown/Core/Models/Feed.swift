@@ -1,21 +1,29 @@
 import Foundation
 
-enum FeedFilter: Hashable, Sendable {
-    case all, free
-    case category(ListingCategory)
-    /// Free, or priced at or under this many dollars.
-    case maxPrice(Int)
+/// Discover's filters. Each is optional, and together they narrow the search text's results.
+struct FeedFilters: Hashable, Sendable {
+    var category: ListingCategory?
+    /// Free, or an asking price at or under this many dollars. Zero means free only.
+    var maxPrice: Int?
+    var condition: ItemCondition?
 
-    static let communityPriceCeiling = 20
+    static let priceChoices = [0, 10, 20, 40, 75, 100]
 
-    /// Chips in display order: All, Free, then every category.
-    static let chipOrder: [FeedFilter] = [.all, .free] + ListingCategory.allCases.map { .category($0) }
+    var isEmpty: Bool { activeCount == 0 }
 
-    /// Community members see Figma's shorter "Shared nearby" chip row.
-    static func chips(for role: Profile.Role) -> [FeedFilter] {
-        switch role {
-        case .student: chipOrder
-        case .community: [.all, .free, .maxPrice(communityPriceCeiling), .category(.furniture)]
+    var activeCount: Int {
+        [category != nil, maxPrice != nil, condition != nil].filter { $0 }.count
+    }
+
+    /// Listings without a cash price (trade only, open to bids) never match a price filter, so they can't pass for free.
+    func matches(_ listing: Listing) -> Bool {
+        if let category, listing.category != category { return false }
+        if let condition, listing.condition != condition { return false }
+        guard let maxPrice else { return true }
+        return switch listing.priceState {
+        case .free: true
+        case .asking(let dollars): dollars <= maxPrice
+        case .openToBids, .tradeOnly: false
         }
     }
 }
@@ -29,7 +37,7 @@ struct FeedCursor: Hashable, Sendable {
 struct FeedRequest: Equatable, Sendable {
     static let pageSize = 10
 
-    var filter: FeedFilter = .all
+    var filters = FeedFilters()
     var query = ""
     var cursor: FeedCursor?
     var limit = pageSize
