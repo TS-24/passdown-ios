@@ -23,6 +23,8 @@ final class AppShellUITests: XCTestCase {
         app.tabBars.buttons["Add"].tap()
         XCTAssertTrue(app.navigationBars["New listing"].waitForExistence(timeout: 2))
         app.navigationBars["New listing"].buttons["Close"].tap()
-        XCTAssertTrue(app.navigationBars["Discover"].waitForExistence(timeout: 2))
+        // Closing without publishing returns to the tab you were on; only publishing goes to Discover.
+        XCTAssertTrue(app.navigationBars["Activity"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.tabBars.buttons["Profile"].isSelected)
     }
 }
