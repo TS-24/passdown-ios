@@ -10,11 +10,6 @@ build/
 # Secrets: copy Config/Example.xcconfig to these locally
 Config/Debug.xcconfig
 Config/Release.xcconfig
-
-# Supabase local state
-supabase/.branches/
-supabase/.temp/
-supabase/functions/.env
 .env
 
 # Firebase: download the app's config from the Firebase console (see README)
