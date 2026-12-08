@@ -1,0 +1,98 @@
+import Foundation
+import Testing
+@testable import Passdown
+
+struct DummyBackendFeedTests {
+    private func allPages(_ backend: DummyBackend, request: FeedRequest = FeedRequest(limit: 100)) async throws -> [FeedListing] {
+        try await backend.feed(request).items
+    }
+
+    @Test func feedIsNewestFirst() async throws {
+        let items = try await allPages(DummyBackend())
+        let dates = items.map(\.listing.createdAt)
+
+        #expect(!items.isEmpty)
+        #expect(dates == dates.sorted(by: >))
+    }
+
+    @Test func feedShowsOnlyActiveUnexpiredListings() async throws {
+        let items = try await allPages(DummyBackend())
+        let titles = Set(items.map(\.listing.title))
+
+        #expect(items.allSatisfy { $0.listing.status == .active && !$0.listing.isExpired(now: .now) })
+        #expect(!titles.contains("Microwave"))
+        #expect(!titles.contains("Floor lamp"))
+        #expect(!titles.contains(PreviewData.desk.title))
+    }
+
+    @Test func freeOnlyShowsFreeListings() async throws {
+        let items = try await allPages(DummyBackend(), request: FeedRequest(filter: .free, limit: 100))
+
+        #expect(!items.isEmpty)
+        #expect(items.allSatisfy { $0.listing.options.contains(.free) })
+    }
+
+    @Test func categoryFilterShowsThatCategory() async throws {
+        let items = try await allPages(DummyBackend(), request: FeedRequest(filter: .category(.furniture), limit: 100))
+
+        #expect(Set(items.map(\.listing.title)) == ["Rolling desk chair", "Storage ottoman", "Bookshelf, 4 shelves"])
+    }
+
+    @Test func keywordMatchesTitleAndDescription() async throws {
+        let backend = DummyBackend()
+        let fridges = try await allPages(backend, request: FeedRequest(query: "fridge", limit: 100))
+        let smooth = try await allPages(backend, request: FeedRequest(query: "SMOOTHLY", limit: 100))
+
+        #expect(fridges.map(\.listing.title).contains("Mini fridge, 3.1 cu ft"))
+        #expect(smooth.map(\.listing.title) == ["Rolling desk chair"])
+    }
+
+    @Test func keysetPaginationIsStable() async throws {
+        let backend = DummyBackend()
+        let everything = try await allPages(backend)
+        let firstPage = try await backend.feed(FeedRequest(limit: 5))
+
+        var draft = ListingDraft()
+        draft.title = "Brand new listing"
+        draft.options = [.free]
+        draft.availableUntil = .now.addingTimeInterval(86_400)
+        _ = try await backend.createListing(draft)
+
+        let secondPage = try await backend.feed(FeedRequest(cursor: firstPage.nextCursor, limit: 100))
+        let pagedIDs = (firstPage.items + secondPage.items).map(\.id)
+
+        #expect(firstPage.nextCursor != nil)
+        #expect(pagedIDs == everything.map(\.id))
+        #expect(secondPage.nextCursor == nil)
+    }
+
+    @Test func listingByIDIncludesSeller() async throws {
+        let item = try await DummyBackend().listing(id: DummySeed.Listings.chairID)
+
+        #expect(item.seller.displayName == "Ella W.")
+        #expect(item.coverPhotoURL != nil)
+    }
+
+    @Test func publicProfileCountsPassedDownListings() async throws {
+        let profile = try await DummyBackend().publicProfile(userID: PreviewData.jordan.id)
+
+        #expect(profile.user.displayName == "Jordan M.")
+        #expect(profile.campusName == "Northlake University")
+        #expect(profile.passedDownCount == 1)
+    }
+}
+
+/// Sign-up accepts any school address for now, not just the seeded campus's domain.
+struct DummyBackendSignUpTests {
+    @Test(arguments: ["sam@stanford.edu", "Ava@Northlake.EDU", "lee@cs.uw.edu"])
+    func anyEduEmailGetsACode(email: String) async throws {
+        try await DummyBackend().sendEmailCode(to: email)
+    }
+
+    @Test(arguments: ["ava@gmail.com", "ava@northlake.edu.com", "ava@edu"])
+    func nonEduEmailIsRejected(email: String) async {
+        await #expect(throws: AuthError.domainNotAllowed) {
+            try await DummyBackend().sendEmailCode(to: email)
+        }
+    }
+}
