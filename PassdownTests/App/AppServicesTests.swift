@@ -13,19 +13,23 @@ struct AppServicesTests {
         (infoValue: "NO", launchArguments: ["-uiTestSignedOut"], expected: false),
         (infoValue: "NO", launchArguments: ["-dummyData"], expected: true),
         (infoValue: "YES", launchArguments: ["-dummyData", "-uiTestDiscardDrafts"], expected: true),
+        (infoValue: "YES", launchArguments: ["-firebaseEmulators"], expected: false),
+        (infoValue: "NO", launchArguments: ["-dummyData", "-firebaseEmulators"], expected: true),
     ])
     func usesDummyDataWhenEnabledOrForced(infoValue: String?, launchArguments: [String], expected: Bool) {
         #expect(AppServices.usesDummyData(infoValue: infoValue, launchArguments: launchArguments) == expected)
     }
 
-    @Test func liveServicesReportNotConnectedUntilTheBackendExists() async {
-        let services = AppServices.live()
+    /// Building the services makes no network calls, so this needs no emulator.
+    @Test func liveUsesFirebaseForSignInProfilesListingsAndCampuses() async {
+        let services = AppServices.live(firebase: .emulators(appName: "app-services-tests"))
 
-        #expect(await services.auth.currentSession() == nil)
-        await #expect(throws: BackendError.notBuiltYet) { try await services.auth.sendEmailCode(to: "ava@northlake.edu") }
-        await #expect(throws: BackendError.notBuiltYet) { try await services.profile.currentProfile() }
-        await #expect(throws: BackendError.notBuiltYet) { try await services.listing.myListings() }
-        await #expect(throws: BackendError.notBuiltYet) { try await services.campus.currentCampus() }
+        #expect(services.auth is FirebaseAuthService)
+        #expect(services.profile is FirebaseProfileService)
+        #expect(services.listing is FirebaseListingService)
+        #expect(services.campus is FirebaseCampusService)
+        await #expect(throws: BackendError.notBuiltYet) { try await services.feed.feed(FeedRequest()) }
+        await #expect(throws: BackendError.notBuiltYet) { try await services.offers.sentOffers() }
     }
 
     @Test func dummySessionStartsSignedIn() async {
