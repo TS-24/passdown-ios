@@ -30,6 +30,20 @@ struct DeadlineFormatter {
         return String(localized: "Pick up by \(dayText(deadline)) at \(time)", locale: locale)
     }
 
+    /// Discover's live countdown, "Closes in 2:14:07", only in the last day before the deadline.
+    func countdown(until deadline: Date, now: Date) -> String? {
+        guard isUrgent(deadline, now: now) else { return nil }
+        let clock = remaining(until: deadline, now: now).formatted(.time(pattern: .hourMinuteSecond).locale(locale))
+        return String(localized: "Closes in \(clock)", locale: locale)
+    }
+
+    /// What VoiceOver reads instead of a ticking clock: "Closes in 2 hours, 14 minutes".
+    func spokenCountdown(until deadline: Date, now: Date) -> String? {
+        guard isUrgent(deadline, now: now) else { return nil }
+        let spoken = remaining(until: deadline, now: now).formatted(.units(allowed: [.hours, .minutes], width: .wide).locale(locale))
+        return String(localized: "Closes in \(spoken)", locale: locale)
+    }
+
     /// "Bids close May 8 at 8:00 PM ET", or "Bidding closed".
     func bidsClose(_ deadline: Date, now: Date) -> String {
         guard deadline > now else { return String(localized: "Bidding closed", locale: locale) }
@@ -46,6 +60,11 @@ struct DeadlineFormatter {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
         return calendar
+    }
+
+    /// Whole seconds left, so the clock ticks in steps of one.
+    private func remaining(until deadline: Date, now: Date) -> Duration {
+        .seconds(Int(deadline.timeIntervalSince(now).rounded(.down)))
     }
 
     /// A partial day counts as a whole one, so the last day reads "1 day left".
