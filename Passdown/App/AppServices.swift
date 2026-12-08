@@ -31,11 +31,8 @@ struct AppServices: Sendable {
 
     static let forceDummyDataArgument = "-dummyData"
 
-    /// UI tests drive the real local stack (Mailpit codes, seeded users) unless they ask for dummy data.
     static func usesDummyData(infoValue: String?, launchArguments: [String]) -> Bool {
-        if launchArguments.contains(forceDummyDataArgument) { return true }
-        guard !launchArguments.contains(where: { $0.hasPrefix("-uiTest") }) else { return false }
-        return infoValue == "YES"
+        launchArguments.contains(forceDummyDataArgument) || infoValue == "YES"
     }
 
     static func dummy() -> AppServices {
@@ -60,10 +57,10 @@ struct AppServices: Sendable {
     static func live() -> AppServices {
         let notBuilt = BackendNotBuiltService()
         return AppServices(
-            auth: AuthService(),
-            profile: ProfileService(),
-            listing: ListingService(),
-            campus: CampusService(),
+            auth: notBuilt,
+            profile: notBuilt,
+            listing: notBuilt,
+            campus: notBuilt,
             feed: notBuilt,
             publicProfiles: notBuilt,
             offers: notBuilt,
