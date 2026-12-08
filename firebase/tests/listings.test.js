@@ -1,8 +1,8 @@
 // Ported from supabase/tests/0002_listings.test.sql: the listing CHECK constraints and
-// create/update RPC rules, plus campus-scoped reads. Photo paths wait for a photo store.
+// create/update RPC rules, plus campus-scoped reads.
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { deleteField, doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { collection, deleteField, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import { daysFromNow, ids, listing, seed, setUpEnvironment, signedIn } from './fixtures.js';
 
 let testEnv;
@@ -73,6 +73,14 @@ describe('creating a listing', () => {
   test('unknown fields are rejected', async () => {
     await assertFails(createAsJordan({ featured: true }));
   });
+
+  test('a listing carries at most one photo', async () => {
+    await assertSucceeds(createAsJordan({ listing_photos: [{ storage_path: `photos/${ids.draftPhoto}`, position: 0 }] }));
+    await assertFails(createAsJordan({ listing_photos: [
+      { storage_path: `photos/${ids.draftPhoto}`, position: 0 },
+      { storage_path: `photos/${ids.fridgePhoto}`, position: 1 },
+    ] }));
+  });
 });
 
 describe('reading listings', () => {
@@ -97,6 +105,12 @@ describe('editing listings', () => {
       options: ['free'],
       price_dollars: deleteField(),
       bid_deadline: deleteField(),
+    }));
+  });
+
+  test('the owner swaps the photo', async () => {
+    await assertSucceeds(updateDoc(doc(jordan(), 'listings', ids.fridge), {
+      listing_photos: [{ storage_path: `photos/${ids.draftPhoto}`, position: 0 }],
     }));
   });
 
@@ -132,8 +146,10 @@ describe('campuses', () => {
     await assertFails(setDoc(doc(jordan(), 'campuses', ids.northlake, 'areas', 'area-new'), { name: 'Roof' }));
   });
 
-  test('signed-out visitors read nothing', async () => {
+  // Sign-up checks the email's domain before an account exists.
+  test('signed-out visitors find a campus by email domain but see no pickup spots', async () => {
     const db = testEnv.unauthenticatedContext().firestore();
-    await assertFails(getDoc(doc(db, 'campuses', ids.northlake)));
+    await assertSucceeds(getDocs(query(collection(db, 'campuses'), where('email_domains', 'array-contains-any', ['northlake.edu']))));
+    await assertFails(getDoc(doc(db, 'campuses', ids.northlake, 'areas', ids.quad)));
   });
 });
