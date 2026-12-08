@@ -95,7 +95,7 @@ struct ReportViewModelTests {
 /// The dummy backend's copy of the plan's safety rules.
 struct DummyBackendSafetyTests {
     private func signIn(_ backend: DummyBackend, as name: String) async throws {
-        _ = try await backend.verifyEmailCode(email: "\(name)@\(DummySeed.campusDomain)", code: "123456")
+        _ = try await backend.signIn(email: "\(name)@\(DummySeed.campusDomain)", password: "password")
     }
 
     @Test func ratingOnlyAfterPassedDown() async throws {

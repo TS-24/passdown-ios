@@ -1,26 +1,20 @@
 import Combine
 import Foundation
 
-/// Drives sign-up: school email, 6-digit code, profile setup, then the verified screen.
+/// Drives sign-up: school email and password, the inbox check, profile setup, then the verified screen.
 @MainActor
 final class OnboardingViewModel: ObservableObject {
     enum Step: Hashable {
-        case accountType, community, email, code, profile, verified
+        case accountType, community, email, checkInbox, profile, verified
     }
 
-    static let codeLength = 6
+    static let minPasswordLength = 8
     static let resendCooldown: TimeInterval = 30
-    static let codeLifetime: TimeInterval = 10 * 60
     static let maxFirstNameLength = 30
 
     @Published var path: [Step] = []
     @Published var email = ""
-    @Published var code = "" {
-        didSet {
-            let digits = String(code.filter { ("0"..."9").contains($0) }.prefix(Self.codeLength))
-            if digits != code { code = digits }
-        }
-    }
+    @Published var password = ""
     @Published var firstName = ""
     @Published var lastInitial = "" {
         didSet {
@@ -31,10 +25,9 @@ final class OnboardingViewModel: ObservableObject {
     @Published var classYear: Int?
     @Published private(set) var error: AuthError?
     @Published private(set) var isLoading = false
-    @Published private(set) var codeSentAt: Date?
+    @Published private(set) var verificationSentAt: Date?
     @Published private(set) var profile: Profile?
 
-    private var codeSentTo: String?
     private let authService: AuthServiceProtocol
     private let profileService: ProfileServiceProtocol
     private let now: () -> Date
@@ -53,17 +46,13 @@ final class OnboardingViewModel: ObservableObject {
         normalizedEmail.wholeMatch(of: /[^\s@]+@[^\s@]+\.[^\s@]{2,}/) != nil
     }
 
-    var canVerify: Bool {
-        code.count == Self.codeLength && !isLoading
+    var canSignIn: Bool {
+        isEmailValid && password.count >= Self.minPasswordLength && !isLoading
     }
 
     var canSaveProfile: Bool {
         let name = trimmedFirstName
         return !name.isEmpty && name.count <= Self.maxFirstNameLength && lastInitial.count == 1 && !isLoading
-    }
-
-    var codeExpiresAt: Date? {
-        codeSentAt?.addingTimeInterval(Self.codeLifetime)
     }
 
     var classYearOptions: [Int] {
@@ -72,8 +61,8 @@ final class OnboardingViewModel: ObservableObject {
     }
 
     func secondsUntilResend(at date: Date) -> Int {
-        guard let codeSentAt else { return 0 }
-        let remaining = codeSentAt.addingTimeInterval(Self.resendCooldown).timeIntervalSince(date)
+        guard let verificationSentAt else { return 0 }
+        let remaining = verificationSentAt.addingTimeInterval(Self.resendCooldown).timeIntervalSince(date)
         return max(0, Int(remaining.rounded(.up)))
     }
 
@@ -90,86 +79,68 @@ final class OnboardingViewModel: ObservableObject {
         path.append(.community)
     }
 
-    func sendCode() async {
-        guard isEmailValid, !isLoading else { return }
-        // Going back and forward again within the cooldown reuses the code already sent.
-        let alreadySent = codeSentTo == normalizedEmail && secondsUntilResend(at: now()) > 0
-        if !alreadySent {
-            guard await requestCode() else { return }
-        }
-        path.append(.code)
+    func signIn() async {
+        guard canSignIn else { return }
+        guard let result = await perform({ try await self.authService.signIn(email: self.normalizedEmail, password: self.password) }) else { return }
+        if result == .needsEmailVerification { verificationSentAt = now() }
+        show(result)
     }
 
-    func resendCode() async {
+    func checkVerification() async {
+        guard !isLoading, let result = await perform({ try await self.authService.checkEmailVerification() }) else { return }
+        guard result != .needsEmailVerification else {
+            error = .notVerifiedYet
+            return
+        }
+        show(result)
+    }
+
+    func resendVerificationEmail() async {
         guard secondsUntilResend(at: now()) == 0, !isLoading else { return }
-        code = ""
-        await requestCode()
-    }
-
-    func verifyCode() async {
-        guard canVerify else { return }
-        isLoading = true
-        defer { isLoading = false }
-        error = nil
-        do {
-            if let existingProfile = try await authService.verifyEmailCode(email: normalizedEmail, code: code) {
-                profile = existingProfile
-                path.append(.verified)
-            } else {
-                path.append(.profile)
-            }
-        } catch {
-            self.error = codeError(from: error)
-        }
-    }
-
-    /// Recovery for a wrong code: clear it so the student can type again.
-    func clearCode() {
-        code = ""
-        error = nil
+        guard await perform({ try await self.authService.resendVerificationEmail() }) != nil else { return }
+        verificationSentAt = now()
     }
 
     func saveProfile() async {
         guard canSaveProfile else { return }
+        let saved = await perform {
+            try await self.profileService.completeProfile(
+                firstName: self.trimmedFirstName,
+                lastInitial: self.lastInitial,
+                classYear: self.classYear
+            )
+        }
+        guard let saved else { return }
+        profile = saved
+        path.append(.verified)
+    }
+
+    private func show(_ result: SignInResult) {
+        switch result {
+        case .needsEmailVerification:
+            path.append(.checkInbox)
+        case .signedIn(nil):
+            path.append(.profile)
+        case .signedIn(let existingProfile?):
+            profile = existingProfile
+            path.append(.verified)
+        }
+    }
+
+    /// Runs one auth call with the loading state, showing its error on failure.
+    private func perform<Value>(_ operation: () async throws -> Value) async -> Value? {
         isLoading = true
         defer { isLoading = false }
         error = nil
         do {
-            profile = try await profileService.completeProfile(
-                firstName: trimmedFirstName,
-                lastInitial: lastInitial,
-                classYear: classYear
-            )
-            path.append(.verified)
+            return try await operation()
         } catch {
             self.error = AuthError(error)
+            return nil
         }
     }
 
     private var trimmedFirstName: String {
         firstName.trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    @discardableResult
-    private func requestCode() async -> Bool {
-        isLoading = true
-        defer { isLoading = false }
-        error = nil
-        do {
-            try await authService.sendEmailCode(to: normalizedEmail)
-            codeSentAt = now()
-            codeSentTo = normalizedEmail
-            return true
-        } catch {
-            self.error = AuthError(error)
-            return false
-        }
-    }
-
-    /// The server reports wrong and expired codes the same way, so the local clock decides.
-    private func codeError(from error: Error) -> AuthError {
-        let mapped = AuthError(error)
-        guard mapped == .invalidCode, let codeExpiresAt, now() >= codeExpiresAt else { return mapped }
-        return .expiredCode
     }
 }

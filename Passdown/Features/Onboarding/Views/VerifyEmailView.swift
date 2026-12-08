@@ -3,16 +3,20 @@ import SwiftUI
 struct VerifyEmailView: View {
     @ObservedObject var viewModel: OnboardingViewModel
 
-    @FocusState private var isEmailFocused: Bool
+    private enum Field {
+        case email, password
+    }
+
+    @FocusState private var focusedField: Field?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
                 VStack(alignment: .leading, spacing: Spacing.sm) {
-                    Text("Verify your school email")
+                    Text("Sign in with your school email")
                         .passdownTitleStyle()
                         .accessibilityAddTraits(.isHeader)
-                    Text("We'll send a 6-digit code to your campus address. Only verified students can see listings.")
+                    Text("New here? We'll create your account and email you a link to confirm it. Only verified students can see listings.")
                         .font(.passdownBody)
                         .foregroundStyle(Color.muted)
                 }
@@ -22,10 +26,22 @@ struct VerifyEmailView: View {
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
-                    .submitLabel(.send)
-                    .focused($isEmailFocused)
-                    .onSubmit { Task { await viewModel.sendCode() } }
+                    .submitLabel(.next)
+                    .focused($focusedField, equals: .email)
+                    .onSubmit { focusedField = .password }
                     .accessibilityLabel(Text("School email"))
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    SecureField("Password", text: $viewModel.password)
+                        .textFieldStyle(.passdown)
+                        .textContentType(.password)
+                        .submitLabel(.go)
+                        .focused($focusedField, equals: .password)
+                        .onSubmit { Task { await viewModel.signIn() } }
+                        .accessibilityLabel(Text("Password"))
+                    Text("At least \(OnboardingViewModel.minPasswordLength) characters.")
+                        .font(.passdownFootnote)
+                        .foregroundStyle(Color.muted)
+                }
                 if let error = viewModel.error {
                     NoticeCard(kind: .danger, message: "\(error.localizedDescription)")
                 }
@@ -34,14 +50,14 @@ struct VerifyEmailView: View {
             .padding(Spacing.md)
         }
         .safeAreaInset(edge: .bottom) {
-            Button("Send code") { Task { await viewModel.sendCode() } }
+            Button("Continue") { Task { await viewModel.signIn() } }
                 .buttonStyle(.primary(isLoading: viewModel.isLoading))
-                .disabled(!viewModel.isEmailValid)
+                .disabled(!viewModel.canSignIn)
                 .padding(Spacing.md)
         }
         .background(Color.canvas)
         .navigationBarTitleDisplayMode(.inline)
-        .defaultFocus($isEmailFocused, true)
+        .defaultFocus($focusedField, .email)
     }
 }
 
@@ -49,11 +65,12 @@ struct VerifyEmailView: View {
     NavigationStack { VerifyEmailView(viewModel: OnboardingViewModel(authService: MockAuthService(), profileService: MockProfileService())) }
 }
 
-#Preview("Error, Dark") {
-    let viewModel = OnboardingViewModel(authService: MockAuthService(sendError: .domainNotAllowed), profileService: MockProfileService())
-    viewModel.email = "ava@gmail.com"
+#Preview("Wrong password, Dark") {
+    let viewModel = OnboardingViewModel(authService: MockAuthService(signInResult: .failure(.wrongPassword)), profileService: MockProfileService())
+    viewModel.email = "ava@northlake.edu"
+    viewModel.password = "not my password"
     return NavigationStack { VerifyEmailView(viewModel: viewModel) }
-        .task { await viewModel.sendCode() }
+        .task { await viewModel.signIn() }
         .preferredColorScheme(.dark)
 }
 

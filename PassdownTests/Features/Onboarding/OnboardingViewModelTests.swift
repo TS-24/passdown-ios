@@ -23,6 +23,13 @@ struct OnboardingViewModelTests {
         return OnboardingViewModel(authService: authService, profileService: profileService, now: { clock.now })
     }
 
+    private func makeFilledInViewModel(authService: MockAuthService) -> OnboardingViewModel {
+        let viewModel = makeViewModel(authService: authService)
+        viewModel.email = " Ava@Northlake.edu "
+        viewModel.password = "correct horse"
+        return viewModel
+    }
+
     @Test func startAsksHowYouWillJoin() {
         let viewModel = makeViewModel()
 
@@ -57,104 +64,92 @@ struct OnboardingViewModelTests {
         #expect(viewModel.isEmailValid)
     }
 
-    @Test func codeMustBeSixDigits() {
+    @Test func signInNeedsAnEmailAndAnEightCharacterPassword() {
         let viewModel = makeViewModel()
-
-        viewModel.code = "48210"
-        #expect(!viewModel.canVerify)
-
-        viewModel.code = "482106"
-        #expect(viewModel.canVerify)
-    }
-
-    @Test func codeKeepsOnlySixDigits() {
-        let viewModel = makeViewModel()
-        viewModel.code = "48 21-0699"
-
-        #expect(viewModel.code == "482106")
-    }
-
-    @Test func sendCodeMovesToCodeStep() async {
-        let authService = MockAuthService()
-        let viewModel = makeViewModel(authService: authService)
         viewModel.email = "ava@northlake.edu"
 
-        await viewModel.sendCode()
+        viewModel.password = "1234567"
+        #expect(!viewModel.canSignIn)
 
-        #expect(await authService.sentCodes == ["ava@northlake.edu"])
-        #expect(viewModel.path == [.code])
+        viewModel.password = "12345678"
+        #expect(viewModel.canSignIn)
+
+        viewModel.email = "ava@"
+        #expect(!viewModel.canSignIn)
     }
 
-    @Test func domainNotAllowedStaysOnEmailStep() async {
-        let viewModel = makeViewModel(authService: MockAuthService(sendError: .domainNotAllowed))
-        viewModel.email = "ava@gmail.com"
+    @Test func newAccountChecksTheInbox() async {
+        let authService = MockAuthService(signInResult: .success(.needsEmailVerification))
+        let viewModel = makeFilledInViewModel(authService: authService)
 
-        await viewModel.sendCode()
+        await viewModel.signIn()
 
-        #expect(viewModel.error == .domainNotAllowed)
+        #expect(await authService.signInEmails == ["ava@northlake.edu"])
+        #expect(viewModel.path == [.checkInbox])
+    }
+
+    @Test(arguments: [AuthError.domainNotAllowed, .wrongPassword, .tooManyAttempts])
+    func signInErrorStaysOnEmailStep(error: AuthError) async {
+        let viewModel = makeFilledInViewModel(authService: MockAuthService(signInResult: .failure(error)))
+
+        await viewModel.signIn()
+
+        #expect(viewModel.error == error)
         #expect(viewModel.path.isEmpty)
     }
 
-    @Test func mapsExpiredCodeError() async {
-        let viewModel = makeViewModel(authService: MockAuthService(verifyResult: .failure(.expiredCode)))
-        viewModel.email = "ava@northlake.edu"
-        await viewModel.sendCode()
-        viewModel.code = "482106"
+    @Test func confirmedStudentWithoutProfileGoesToProfileSetup() async {
+        let viewModel = makeFilledInViewModel(authService: MockAuthService(signInResult: .success(.signedIn(nil))))
 
-        await viewModel.verifyCode()
+        await viewModel.signIn()
 
-        #expect(viewModel.error == .expiredCode)
+        #expect(viewModel.path == [.profile])
     }
 
-    @Test func rejectedCodeAfterTenMinutesIsExpired() async {
-        let viewModel = makeViewModel(authService: MockAuthService(verifyResult: .failure(.invalidCode)))
-        viewModel.email = "ava@northlake.edu"
-        await viewModel.sendCode()
-        viewModel.code = "482106"
-        clock.advance(by: 601)
+    @Test func returningUserSkipsProfileSetup() async {
+        let viewModel = makeFilledInViewModel(authService: MockAuthService(signInResult: .success(.signedIn(PreviewData.ava))))
 
-        await viewModel.verifyCode()
+        await viewModel.signIn()
 
-        #expect(viewModel.error == .expiredCode)
+        #expect(viewModel.path == [.verified])
+        #expect(viewModel.profile == PreviewData.ava)
+    }
+
+    @Test func checkingBeforeTappingTheLinkSaysSo() async {
+        let authService = MockAuthService(checkResult: .success(.needsEmailVerification))
+        let viewModel = makeFilledInViewModel(authService: authService)
+        await viewModel.signIn()
+
+        await viewModel.checkVerification()
+
+        #expect(viewModel.error == .notVerifiedYet)
+        #expect(viewModel.path == [.checkInbox])
+    }
+
+    @Test func checkingAfterTappingTheLinkGoesToProfileSetup() async {
+        let viewModel = makeFilledInViewModel(authService: MockAuthService(checkResult: .success(.signedIn(nil))))
+        await viewModel.signIn()
+
+        await viewModel.checkVerification()
+
+        #expect(viewModel.error == nil)
+        #expect(viewModel.path == [.checkInbox, .profile])
     }
 
     @Test func resendIsThrottled() async {
         let authService = MockAuthService()
-        let viewModel = makeViewModel(authService: authService)
-        viewModel.email = "ava@northlake.edu"
-        await viewModel.sendCode()
+        let viewModel = makeFilledInViewModel(authService: authService)
+        await viewModel.signIn()
 
         clock.advance(by: 10)
-        await viewModel.resendCode()
-        #expect(await authService.sentCodes.count == 1)
+        await viewModel.resendVerificationEmail()
+        #expect(await authService.resendCount == 0)
         #expect(viewModel.secondsUntilResend(at: clock.now) == 20)
 
         clock.advance(by: 21)
-        await viewModel.resendCode()
-        #expect(await authService.sentCodes.count == 2)
-    }
-
-    @Test func newUserGoesToProfileSetup() async {
-        let viewModel = makeViewModel(authService: MockAuthService(verifyResult: .success(nil)))
-        viewModel.email = "ava@northlake.edu"
-        await viewModel.sendCode()
-        viewModel.code = "482106"
-
-        await viewModel.verifyCode()
-
-        #expect(viewModel.path == [.code, .profile])
-    }
-
-    @Test func returningUserSkipsProfileSetup() async {
-        let viewModel = makeViewModel(authService: MockAuthService(verifyResult: .success(PreviewData.ava)))
-        viewModel.email = "ava@northlake.edu"
-        await viewModel.sendCode()
-        viewModel.code = "482106"
-
-        await viewModel.verifyCode()
-
-        #expect(viewModel.path == [.code, .verified])
-        #expect(viewModel.profile == PreviewData.ava)
+        await viewModel.resendVerificationEmail()
+        #expect(await authService.resendCount == 1)
+        #expect(viewModel.secondsUntilResend(at: clock.now) == 30)
     }
 
     @Test func profileNeedsFirstNameAndOneLetterInitial() {

@@ -1,7 +1,7 @@
 import XCTest
 
-/// Base for UI tests, which all run on in-memory dummy data and need no backend.
-/// Each launch starts from the same seeded story, signed in as Jordan.
+/// Base for UI tests. `launchApp` runs on in-memory dummy data, which needs no backend; each launch
+/// starts from the same seeded story, signed in as Jordan.
 class DummyDataUITestCase: XCTestCase {
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -90,6 +90,69 @@ extension XCUIApplication {
             swipeUp()
         }
         return element
+    }
+
+    /// Welcome through "Continue" on the school email and password screen.
+    @MainActor
+    func enterSchoolEmail(_ email: String, password: String) {
+        buttons["Get started"].tap()
+        buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "I'm a student")).firstMatch.tap()
+        let emailField = textFields["School email"]
+        XCTAssertTrue(emailField.waitForExistence(timeout: 5))
+        emailField.tap()
+        emailField.typeText(email)
+        let passwordField = secureTextFields["Password"]
+        passwordField.tap()
+        passwordField.typeText(password)
+        buttons["Continue"].tap()
+    }
+
+    /// iOS offers to save the password once the password screen is gone, and its sheet takes the next tap.
+    @MainActor
+    func declineSavingThePassword() {
+        let notNow = buttons["Not Now"]
+        guard notNow.waitForExistence(timeout: 3) else { return }
+        notNow.tap()
+        XCTAssertTrue(notNow.waitForNonExistence(timeout: 3))
+    }
+
+    @MainActor
+    func completeProfile(firstName: String, lastInitial: String) {
+        let firstNameField = textFields["First name"]
+        XCTAssertTrue(firstNameField.waitForExistence(timeout: 10))
+        firstNameField.tap()
+        firstNameField.typeText(firstName)
+        let lastInitialField = textFields["Last initial"]
+        lastInitialField.tap()
+        lastInitialField.typeText(lastInitial)
+        buttons["Continue"].tap()
+    }
+
+    /// Photo, item, and condition steps of a new listing, ending on the options step.
+    @MainActor
+    func fillNewListingThroughCondition(title: String, category: String, condition: String) {
+        buttons["Use sample photo"].tap()
+        buttons["Continue"].tap()
+
+        let name = textFields["Item name"]
+        XCTAssertTrue(name.waitForExistence(timeout: 2))
+        name.tap()
+        name.typeText(title + "\n")
+        buttons[category].tap()
+        buttons["Continue"].tap()
+
+        buttons.matching(NSPredicate(format: "label BEGINSWITH %@", condition)).firstMatch.tap()
+        buttons["Continue"].tap()
+        XCTAssertTrue(staticTexts["How can people get it?"].waitForExistence(timeout: 2))
+    }
+
+    /// The last step asks where and when; the spots are at its top, on screen.
+    @MainActor
+    func pickSpot(_ name: String) {
+        let spot = buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        XCTAssertTrue(spot.waitForExistence(timeout: 10), "Pickup spots didn't load")
+        XCTAssertTrue(spot.isHittable, "\(name) is off screen")
+        spot.tap()
     }
 
     private static let maxBackTaps = 4

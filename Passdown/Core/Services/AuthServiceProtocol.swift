@@ -5,8 +5,15 @@ struct AuthSession: Sendable, Equatable {
     let email: String?
 }
 
+enum SignInResult: Sendable, Equatable {
+    /// The account exists but its email isn't confirmed yet. A verification link is on its way.
+    case needsEmailVerification
+    /// Signed in with a confirmed email. Nil means profile setup comes next.
+    case signedIn(Profile?)
+}
+
 enum AuthError: LocalizedError, Equatable {
-    case invalidCode, expiredCode, domainNotAllowed, network, unknown
+    case wrongPassword, notVerifiedYet, tooManyAttempts, domainNotAllowed, network, unknown
 
     /// Normalizes any thrown error into one the sign-up screens know how to show.
     init(_ error: Error) {
@@ -19,8 +26,9 @@ enum AuthError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .invalidCode: String(localized: "That code didn't match. Check the email and try again.")
-        case .expiredCode: String(localized: "That code expired. Send a new one to keep going.")
+        case .wrongPassword: String(localized: "That password doesn't match this email. Try again.")
+        case .notVerifiedYet: String(localized: "We haven't seen you confirm yet. Tap the link in the email, then try again.")
+        case .tooManyAttempts: String(localized: "Too many tries. Wait a few minutes and try again.")
         case .domainNotAllowed: String(localized: "Use your school email, the one ending in .edu. Passdown is open to verified students.")
         case .network: String(localized: "You're offline. Check your connection and try again.")
         case .unknown: String(localized: "Something went wrong. Please try again.")
@@ -29,9 +37,13 @@ enum AuthError: LocalizedError, Equatable {
 }
 
 protocol AuthServiceProtocol: Sendable {
-    func sendEmailCode(to email: String) async throws
-    /// Verifies the code and returns the user's profile, or nil when they still need to set one up.
-    func verifyEmailCode(email: String, code: String) async throws -> Profile?
+    /// Signs in with a school email, or creates the account when the email is new. A new or
+    /// unconfirmed account is sent a verification link.
+    func signIn(email: String, password: String) async throws -> SignInResult
+    func resendVerificationEmail() async throws
+    /// Whether the signed-in student has tapped the link yet.
+    func checkEmailVerification() async throws -> SignInResult
+    /// Nil until the email is confirmed, so an unconfirmed account starts over at Welcome.
     func currentSession() async -> AuthSession?
     func signOut() async throws
 }

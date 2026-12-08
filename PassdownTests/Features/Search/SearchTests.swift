@@ -83,7 +83,7 @@ struct PreselectedOfferTests {
 /// The dummy backend's rule-based stand-in for AI search and trade matching.
 struct DummyBackendSearchTests {
     private func signIn(_ backend: DummyBackend, as name: String) async throws {
-        _ = try await backend.verifyEmailCode(email: "\(name)@\(DummySeed.campusDomain)", code: "123456")
+        _ = try await backend.signIn(email: "\(name)@\(DummySeed.campusDomain)", password: "password")
     }
 
     @Test func parsesIntentIntoFilters() {

@@ -5,7 +5,7 @@ final class CreateListingUITests: DummyDataUITestCase {
     func testPublishMultiOptionListing() throws {
         let title = "Mini fridge \(UUID().uuidString.prefix(4))"
         let app = launchAtNewListing()
-        fillThroughCondition(app, title: title, category: "Appliances", condition: "Good")
+        app.fillNewListingThroughCondition(title: title, category: "Appliances", condition: "Good")
 
         for option in ["Sell", "Trade", "Bid"] {
             button(app, startingWith: option).tap()
@@ -18,7 +18,7 @@ final class CreateListingUITests: DummyDataUITestCase {
         app.buttons["Continue"].tap()
 
         XCTAssertTrue(element(app, containing: "Stop accepting bids").waitForExistence(timeout: 2))
-        pickSpot(app, "North Campus")
+        app.pickSpot("North Campus")
         app.buttons["Publish"].tap()
 
         XCTAssertTrue(app.staticTexts["Ready for a new home"].waitForExistence(timeout: 20))
@@ -36,7 +36,7 @@ final class CreateListingUITests: DummyDataUITestCase {
     func testFreeOnlyHidesPrice() throws {
         let title = "Storage bins \(UUID().uuidString.prefix(4))"
         let app = launchAtNewListing()
-        fillThroughCondition(app, title: title, category: "Storage", condition: "Like new")
+        app.fillNewListingThroughCondition(title: title, category: "Storage", condition: "Like new")
 
         button(app, startingWith: "Sell").tap()
         XCTAssertTrue(app.textFields["Price"].waitForExistence(timeout: 2))
@@ -47,7 +47,7 @@ final class CreateListingUITests: DummyDataUITestCase {
 
         XCTAssertFalse(element(app, containing: "Stop accepting bids").exists)
         XCTAssertFalse(app.buttons["Publish"].isEnabled, "Publish needs a pickup spot")
-        pickSpot(app, "West Dorms")
+        app.pickSpot("West Dorms")
         app.buttons["Publish"].tap()
         XCTAssertTrue(app.staticTexts["Ready for a new home"].waitForExistence(timeout: 20))
         app.buttons["Done"].tap()
@@ -65,32 +65,5 @@ final class CreateListingUITests: DummyDataUITestCase {
         app.tabBars.buttons["Add"].tap()
         XCTAssertTrue(app.navigationBars["New listing"].waitForExistence(timeout: 5))
         return app
-    }
-
-    /// Photo, item, and condition steps, ending on the options step.
-    @MainActor
-    private func fillThroughCondition(_ app: XCUIApplication, title: String, category: String, condition: String) {
-        app.buttons["Use sample photo"].tap()
-        app.buttons["Continue"].tap()
-
-        let name = app.textFields["Item name"]
-        XCTAssertTrue(name.waitForExistence(timeout: 2))
-        name.tap()
-        name.typeText(title + "\n")
-        app.buttons[category].tap()
-        app.buttons["Continue"].tap()
-
-        button(app, startingWith: condition).tap()
-        app.buttons["Continue"].tap()
-        XCTAssertTrue(app.staticTexts["How can people get it?"].waitForExistence(timeout: 2))
-    }
-
-    /// The last step asks where and when; the spots are at its top, on screen.
-    @MainActor
-    private func pickSpot(_ app: XCUIApplication, _ name: String) {
-        let spot = button(app, startingWith: name)
-        XCTAssertTrue(spot.waitForExistence(timeout: 10), "Pickup spots didn't load")
-        XCTAssertTrue(spot.isHittable, "\(name) is off screen")
-        spot.tap()
     }
 }
