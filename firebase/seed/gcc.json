@@ -10,6 +10,10 @@
       { "id": "35D4BE4E-1026-4ECE-B391-7C045B38609A", "name": "Breen Student Union", "lat": 41.1560, "lng": -80.0805 },
       { "id": "F92DE21B-8B88-4B16-9C67-FCD5171F6CF1", "name": "Buhl Library", "lat": 41.1553, "lng": -80.0812 },
       { "id": "8DE4C0F3-80BC-456B-BF23-183BEE7BCFFD", "name": "Harbison Chapel", "lat": 41.1565, "lng": -80.0815 }
+    ],
+    "meetup_spots": [
+      { "id": "84C04CFB-AF7C-4B07-8B6B-3CEB6A5F4568", "name": "Breen Student Union lobby", "lat": 41.1560, "lng": -80.0805, "note": "Indoors, main lobby" },
+      { "id": "A61F90FD-318B-41D9-87FA-50B85160777A", "name": "Buhl Library entrance", "lat": 41.1553, "lng": -80.0812, "note": "Front entrance" }
     ]
   }
 ]
