@@ -187,24 +187,11 @@
         }
       }
     },
-    "%@ · Accepted" : {
-
-    },
     "%@ · Active listing" : {
 
     },
     "%@ · Free" : {
 
-    },
-    "%@ · Sent %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ · Sent %2$@"
-          }
-        }
-      }
     },
     "%@ ★" : {
 
@@ -1536,12 +1523,6 @@
 
     },
     "That password doesn't match this email. Try again." : {
-
-    },
-    "The seller chose another offer" : {
-
-    },
-    "The seller declined this offer" : {
 
     },
     "They can't message you, and their listings are hidden from your feed." : {

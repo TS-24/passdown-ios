@@ -1,7 +1,6 @@
 rules_version = '2';
 
-// Ported from the Supabase row-level security that Firebase replaced. Field names match the
-// Swift models' CodingKeys. Anything not matched below is denied.
+// Field names match the Swift models' CodingKeys. Anything not matched below is denied.
 service cloud.firestore {
   match /databases/{database}/documents {
 

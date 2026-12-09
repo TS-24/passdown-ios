@@ -13,7 +13,6 @@ enum CreateListingStep: Int, CaseIterable, Codable, Sendable, Comparable {
 struct ListingDraft: Codable, Sendable, Equatable {
     /// Generated up front so a retried publish reuses the same photo path and listing ID.
     var listingID = UUID()
-    var isEditingExistingListing = false
     var photoData: Data?
     var uploadedPhotoPath: String?
     var title = ""
@@ -39,7 +38,6 @@ extension ListingDraft {
     /// Prefills the flow for editing an existing listing (the photo stays unless replaced).
     init(editing listing: Listing) {
         listingID = listing.id
-        isEditingExistingListing = true
         uploadedPhotoPath = listing.coverPhotoPath
         title = listing.title
         category = listing.category
