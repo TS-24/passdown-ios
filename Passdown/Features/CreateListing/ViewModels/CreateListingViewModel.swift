@@ -17,6 +17,7 @@ final class CreateListingViewModel: ObservableObject {
     @Published private(set) var error: CreateListingError?
     @Published private(set) var isPublishing = false
     @Published private(set) var publishedListing: Listing?
+    @Published private(set) var photoURLs: [String: URL] = [:]
 
     let isEditing: Bool
     private let ownerID: UUID
@@ -109,9 +110,36 @@ final class CreateListingViewModel: ObservableObject {
         }
     }
 
-    func setPhoto(_ data: Data) {
-        draft.photoData = data
-        draft.uploadedPhotoPath = nil
+    var remainingPhotoSlots: Int {
+        ListingDraft.maxPhotoCount - draft.photos.count
+    }
+
+    var canAddPhotos: Bool {
+        remainingPhotoSlots > 0
+    }
+
+    func thumbnailURL(for photo: DraftPhoto) -> URL? {
+        photo.uploadedPath.flatMap { photoURLs[$0] }
+    }
+
+    /// Adds picked photos in order, dropping any past the limit.
+    func addPhotos(_ photos: [Data]) {
+        draft.photos += photos.prefix(remainingPhotoSlots).map { DraftPhoto(data: $0) }
+    }
+
+    func removePhoto(id: DraftPhoto.ID) {
+        draft.photos.removeAll { $0.id == id }
+    }
+
+    /// Photos already on an edited listing have no bytes on device, so their thumbnails load from the server.
+    func loadPhotoURLs() async {
+        let paths = draft.photos.filter { $0.data == nil }.compactMap(\.uploadedPath)
+        guard !paths.isEmpty else { return }
+        do {
+            photoURLs = try await listingService.photoURLs(for: paths)
+        } catch {
+            Logger.network.error("Loading the listing's photos failed: \(error.localizedDescription, privacy: .private)")
+        }
     }
 
     func toggle(_ option: ExchangeOption) {
@@ -151,7 +179,7 @@ final class CreateListingViewModel: ObservableObject {
         isPublishing = true
         defer { isPublishing = false }
         error = nil
-        guard await uploadPhotoIfNeeded() else { return }
+        guard await uploadPhotosIfNeeded() else { return }
         do {
             publishedListing = isEditing
                 ? try await listingService.updateListing(draft)
@@ -164,20 +192,25 @@ final class CreateListingViewModel: ObservableObject {
         }
     }
 
-    /// Uploads once per photo; a retry after a failed insert reuses the stored path.
-    private func uploadPhotoIfNeeded() async -> Bool {
-        guard draft.uploadedPhotoPath == nil, let photoData = draft.photoData else { return true }
-        do {
-            let jpeg = try await imageProcessor.prepareForUpload(photoData)
-            draft.uploadedPhotoPath = try await listingService.uploadPhoto(jpeg, listingID: draft.listingID)
-            saveDraft()
-            return true
-        } catch {
-            Logger.network.error("Photo upload failed: \(error.localizedDescription, privacy: .private)")
-            self.error = .photoUploadFailed
-            saveDraft()
-            return false
+    /// Uploads once per photo, in order, saving after each; a retry skips the photos that already uploaded.
+    private func uploadPhotosIfNeeded() async -> Bool {
+        for photo in draft.photos where photo.uploadedPath == nil {
+            guard let photoData = photo.data else { continue }
+            do {
+                let jpeg = try await imageProcessor.prepareForUpload(photoData)
+                let path = try await listingService.uploadPhoto(jpeg, listingID: draft.listingID)
+                if let index = draft.photos.firstIndex(where: { $0.id == photo.id }) {
+                    draft.photos[index].uploadedPath = path
+                }
+                saveDraft()
+            } catch {
+                Logger.network.error("Photo upload failed: \(error.localizedDescription, privacy: .private)")
+                self.error = .photoUploadFailed
+                saveDraft()
+                return false
+            }
         }
+        return true
     }
 
     private func applyDefaultDeadlines() {

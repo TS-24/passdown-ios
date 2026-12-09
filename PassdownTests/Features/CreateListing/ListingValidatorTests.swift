@@ -16,7 +16,7 @@ private let now = campusDate(2027, 5, 1, 12)
 /// Jordan's mini fridge: Sell $30 + Trade + Bid, bids close May 8 8 PM, available until May 9 5 PM.
 private func fridgeDraft() -> ListingDraft {
     var draft = ListingDraft()
-    draft.photoData = Data([0xFF])
+    draft.photos = [DraftPhoto(data: Data([0xFF]))]
     draft.title = "Mini fridge, 3.1 cu ft"
     draft.category = .appliances
     draft.pickupAreaID = PreviewData.northCampus.id

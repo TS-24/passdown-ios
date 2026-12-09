@@ -59,6 +59,50 @@ final class CreateListingUITests: DummyDataUITestCase {
     }
 
     @MainActor
+    func testAddAndRemovePhotos() throws {
+        let app = launchAtNewListing()
+        for _ in 1...3 {
+            app.buttons["Use sample photo"].tap()
+        }
+        XCTAssertTrue(app.staticTexts["3 of 20 photos"].waitForExistence(timeout: 2))
+        XCTAssertTrue(element(app, containing: "Photo 1, cover").exists)
+        snapshot("create-listing-photos")
+
+        app.buttons["Remove photo 2"].tap()
+
+        XCTAssertTrue(app.staticTexts["2 of 20 photos"].waitForExistence(timeout: 2))
+        XCTAssertFalse(app.buttons["Remove photo 3"].exists)
+        XCTAssertTrue(app.buttons["Continue"].isEnabled)
+    }
+
+    /// Editing reopens every photo, not only the cover.
+    @MainActor
+    func testEditingKeepsEveryPhoto() throws {
+        let title = "Desk set \(UUID().uuidString.prefix(4))"
+        let app = launchAtNewListing()
+        app.buttons["Use sample photo"].tap()
+        app.buttons["Use sample photo"].tap()
+        app.fillNewListingThroughCondition(title: title, category: "Decor", condition: "Good")
+        button(app, startingWith: "Free").tap()
+        app.buttons["Continue"].tap()
+        app.pickSpot("North Campus")
+        app.buttons["Publish"].tap()
+        XCTAssertTrue(app.staticTexts["Ready for a new home"].waitForExistence(timeout: 20))
+        app.buttons["Done"].tap()
+        app.openFromProfile("My listings")
+        let row = element(app, containing: title)
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+
+        app.buttons["Listing options"].tap()
+        app.buttons["Edit listing"].tap()
+
+        XCTAssertTrue(app.staticTexts["3 of 20 photos"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, containing: "Photo 1, cover").exists)
+        snapshot("edit-listing-photos")
+    }
+
+    @MainActor
     private func launchAtNewListing() -> XCUIApplication {
         let app = launchApp(["-uiTestPhotoFixture", "-uiTestDiscardDrafts"])
         XCTAssertTrue(app.navigationBars["Discover"].waitForExistence(timeout: 15))

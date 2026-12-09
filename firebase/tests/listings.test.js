@@ -77,12 +77,10 @@ describe('creating a listing', () => {
     await assertFails(createAsJordan({ accepted_offer_id: ids.marcusBid }));
   });
 
-  test('a listing carries at most one photo', async () => {
-    await assertSucceeds(createAsJordan({ listing_photos: [{ storage_path: `photos/${ids.draftPhoto}`, position: 0 }] }));
-    await assertFails(setDoc(doc(jordan(), 'listings', 'listing-new-2'), listing({ id: 'listing-new-2', listing_photos: [
-      { storage_path: `photos/${ids.draftPhoto}`, position: 0 },
-      { storage_path: `photos/${ids.fridgePhoto}`, position: 1 },
-    ] })));
+  test('a listing carries at most 20 photos', async () => {
+    const photos = (count) => Array.from({ length: count }, (_, position) => ({ storage_path: `photos/photo-${position}`, position }));
+    await assertSucceeds(createAsJordan({ listing_photos: photos(20) }));
+    await assertFails(setDoc(doc(jordan(), 'listings', 'listing-new-2'), listing({ id: 'listing-new-2', listing_photos: photos(21) })));
   });
 });
 

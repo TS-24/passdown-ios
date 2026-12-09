@@ -18,7 +18,7 @@ struct CreateListingViewModelTests {
     }
 
     private func completeFreeDraft(_ viewModel: CreateListingViewModel) {
-        viewModel.setPhoto(Data([0xFF]))
+        viewModel.addPhotos([Data([0xFF])])
         viewModel.draft.title = "Stackable storage bins"
         viewModel.draft.category = .storage
         viewModel.draft.pickupAreaID = PreviewData.westDorms.id
@@ -32,7 +32,7 @@ struct CreateListingViewModelTests {
         #expect(viewModel.step == .photo)
         #expect(!viewModel.canContinue)
 
-        viewModel.setPhoto(Data([0xFF]))
+        viewModel.addPhotos([Data([0xFF])])
 
         #expect(viewModel.canContinue)
     }
@@ -71,7 +71,7 @@ struct CreateListingViewModelTests {
 
     @Test func goingForwardSavesDraftAtNewStep() {
         let viewModel = makeViewModel()
-        viewModel.setPhoto(Data([0xFF]))
+        viewModel.addPhotos([Data([0xFF])])
 
         viewModel.goForward()
 
@@ -127,12 +127,71 @@ struct CreateListingViewModelTests {
         let listingService = MockListingService(createError: URLError(.timedOut))
         let viewModel = makeViewModel(listingService: listingService)
         completeFreeDraft(viewModel)
+        viewModel.addPhotos([Data([2]), Data([3])])
 
+        await viewModel.publish()
         await viewModel.publish()
 
         #expect(viewModel.error == .publishFailed)
-        #expect(viewModel.draft.uploadedPhotoPath != nil)
-        #expect(await listingService.uploadCount == 1)
+        #expect(viewModel.draft.photos.allSatisfy { $0.uploadedPath != nil })
+        #expect(await listingService.uploadCount == 3)
+    }
+
+    @Test func publishUploadsEveryPhotoInPickOrder() async throws {
+        let listingService = MockListingService()
+        let viewModel = makeViewModel(listingService: listingService)
+        completeFreeDraft(viewModel)
+        viewModel.addPhotos([Data([2]), Data([3])])
+
+        await viewModel.publish()
+
+        let photos = try #require(viewModel.publishedListing?.photos)
+        #expect(photos.map(\.position) == [0, 1, 2])
+        let files = try await listingService.photoURLs(for: photos.map(\.storagePath))
+        let uploaded = try photos.map { try Data(contentsOf: #require(files[$0.storagePath])) }
+        #expect(uploaded == [Data([0xFF]), Data([2]), Data([3])])
+    }
+
+    @Test func photosStopAtTwenty() {
+        let viewModel = makeViewModel()
+
+        viewModel.addPhotos((0..<25).map { Data([UInt8($0)]) })
+
+        #expect(viewModel.draft.photos.map(\.data) == (0..<20).map { Data([UInt8($0)]) })
+        #expect(viewModel.remainingPhotoSlots == 0)
+    }
+
+    @Test func removingAPhotoKeepsTheRestInOrder() {
+        let viewModel = makeViewModel()
+        viewModel.addPhotos([Data([1]), Data([2]), Data([3])])
+
+        viewModel.removePhoto(id: viewModel.draft.photos[1].id)
+
+        #expect(viewModel.draft.photos.map(\.data) == [Data([1]), Data([3])])
+        #expect(viewModel.remainingPhotoSlots == 18)
+    }
+
+    @Test func editingKeepsEveryPhotoAndLoadsThem() async throws {
+        let listingService = MockListingService()
+        let paths = [
+            try await listingService.uploadPhoto(Data([1]), listingID: UUID()),
+            try await listingService.uploadPhoto(Data([2]), listingID: UUID()),
+        ]
+        var listing = Listing(draft: ListingDraft(), ownerID: PreviewData.jordanID)
+        listing.photos = [ListingPhoto(storagePath: paths[1], position: 1), ListingPhoto(storagePath: paths[0], position: 0)]
+        let viewModel = CreateListingViewModel(
+            ownerID: PreviewData.jordanID,
+            editing: listing,
+            listingService: listingService,
+            campusService: MockCampusService(),
+            imageProcessor: PassthroughImageProcessor(),
+            draftStore: draftStore
+        )
+
+        await viewModel.loadPhotoURLs()
+
+        #expect(viewModel.draft.photos.map(\.uploadedPath) == paths)
+        #expect(Set(viewModel.photoURLs.keys) == Set(paths))
     }
 
     @Test func priceTextKeepsDigitsOnly() {
@@ -153,7 +212,7 @@ struct CreateListingViewModelTests {
         let viewModel = makeViewModel()
         #expect(!viewModel.needsCloseConfirmation)
 
-        viewModel.setPhoto(Data([0xFF]))
+        viewModel.addPhotos([Data([0xFF])])
 
         #expect(viewModel.needsCloseConfirmation)
     }

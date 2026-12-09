@@ -19,7 +19,7 @@ extension Listing {
             visibility: .campusOnly,
             status: .active,
             createdAt: createdAt,
-            photos: draft.uploadedPhotoPath.map { [ListingPhoto(storagePath: $0, position: 0)] } ?? [],
+            photos: draft.uploadedPhotos,
             tradeInterests: draft.tradeInterests?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
         )
     }
