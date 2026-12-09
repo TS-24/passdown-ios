@@ -17,18 +17,6 @@ extension OfferSummary {
         }
     }
 
-    /// The line under a sent offer in Activity.
-    var bidderStatusText: String {
-        switch offer.status {
-        case .pending: String(localized: "\(contentText) · Sent \(offer.createdAt.formatted(.relative(presentation: .named)))")
-        case .accepted: String(localized: "\(contentText) · Accepted")
-        case .closed: String(localized: "The seller chose another offer")
-        case .declined: String(localized: "The seller declined this offer")
-        case .withdrawn: String(localized: "You withdrew this offer")
-        case .unavailable: String(localized: "An item you offered went to another trade")
-        }
-    }
-
     /// The Accepted screen's headline: "Sam's Storage ottoman is your match".
     var matchTitle: String {
         let name = bidder.firstName
