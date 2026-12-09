@@ -50,7 +50,7 @@ struct FirebaseFeedService: FeedServiceProtocol, @unchecked Sendable {
     }
 
     /// Adds each listing's seller and cover photo. A listing whose seller has no profile is left out.
-    private func feedListings(_ documents: [ListingDocument]) async throws -> [FeedListing] {
+    func feedListings(_ documents: [ListingDocument]) async throws -> [FeedListing] {
         async let photoURLs = listings.photoURLs(for: documents.compactMap(\.listing.coverPhotoPath))
         let sellers = try await sellers(uids: Set(documents.map(\.ownerUID)))
         let coverPhotoURLs = try await photoURLs
@@ -84,7 +84,7 @@ struct FirebaseFeedService: FeedServiceProtocol, @unchecked Sendable {
 }
 
 /// A listing with the owner's Firebase uid, which the app's UUID owner ID can't be mapped back to.
-private struct ListingDocument: Sendable {
+struct ListingDocument: Sendable {
     let listing: Listing
     let ownerUID: String
 

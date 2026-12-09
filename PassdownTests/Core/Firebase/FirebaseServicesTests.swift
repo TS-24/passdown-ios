@@ -26,8 +26,24 @@ struct FirebaseServicesTests {
 
     /// A new student with a finished profile, signed in.
     private func signUpStudent(firstName: String) async throws -> Profile {
-        _ = try await signUpConfirmedStudent()
-        return try await backend.profile.completeProfile(firstName: firstName, lastInitial: "L", classYear: nil)
+        try await signUpStudentWithEmail(firstName: firstName).profile
+    }
+
+    /// The same, with the email to sign back in as them once someone else has signed up.
+    private func signUpStudentWithEmail(firstName: String) async throws -> (profile: Profile, email: String) {
+        let email = try await signUpConfirmedStudent()
+        return (try await backend.profile.completeProfile(firstName: firstName, lastInitial: "L", classYear: nil), email)
+    }
+
+    private func signIn(_ email: String) async throws {
+        _ = try await backend.auth.signIn(email: email, password: password)
+    }
+
+    private func post(_ title: String, options: Set<ExchangeOption> = [.free]) async throws -> UUID {
+        var draft = makeDraft(title: title, category: .furniture)
+        draft.options = options
+        _ = try await backend.listing.createListing(draft)
+        return draft.listingID
     }
 
     private func makeDraft(title: String, category: ListingCategory = .appliances) -> ListingDraft {
@@ -218,6 +234,112 @@ struct FirebaseServicesTests {
         #expect(profile.exchangeCount == 0)
         #expect(profile.rating == nil)
         #expect(profile.ratingCount == 0)
+    }
+
+    /// Ben trades his ottoman for Ava's desk, they chat, and Ava marks it Passed Down.
+    @Test func offerLifecycleRunsEndToEnd() async throws {
+        let ava = try await signUpStudentWithEmail(firstName: "Ava")
+        let desk = try await post("Desk", options: [.trade])
+        let ben = try await signUpStudentWithEmail(firstName: "Ben")
+        let ottoman = try await post("Ottoman")
+        let services = AppServices.live(firebase: backend)
+
+        let sent = try await services.offers.submitOffer(OfferDraft(listingID: desk, kind: .offer, itemIDs: [ottoman], note: "Swap?"))
+        #expect(sent.offer.status == .pending)
+        #expect(sent.items.map(\.id) == [ottoman])
+
+        try await signIn(ava.email)
+        let received = try await services.offers.receivedOffers()
+        #expect(received.map(\.id) == [sent.id])
+        #expect(received.first?.bidder.displayName == "Ben L.")
+        let accepted = try await services.offers.acceptOffer(id: sent.id)
+        #expect(accepted.offer.status == .accepted)
+        #expect(accepted.listing.listing.status == .reserved)
+        #expect(accepted.items.map(\.listing.status) == [.reserved])
+        let chat = try await services.chats.chat(forOffer: sent.id)
+        #expect(chat.otherPerson.id == ben.profile.id)
+
+        try await signIn(ben.email)
+        _ = try await services.chats.send("Friday at the union?", chatID: chat.id)
+        try await signIn(ava.email)
+        var messages = services.chats.messages(chatID: chat.id).makeAsyncIterator()
+        let message = try await messages.next()
+        #expect(message?.body == "Friday at the union?")
+        #expect(message?.senderID == ben.profile.id)
+
+        let result = try await services.offers.markPassedDown(listingID: desk)
+        #expect(Set(result.closedTitles) == ["Desk", "Ottoman"])
+        #expect(result.exchangeCount == 1)
+        #expect(try await services.publicProfiles.publicProfile(userID: ava.profile.id).exchangeCount == 1)
+        #expect(try await services.publicProfiles.publicProfile(userID: ben.profile.id).exchangeCount == 1)
+    }
+
+    /// The rules can't query, so one pending offer per bidder per listing is the app's to keep.
+    @Test func secondPendingOfferIsRefused() async throws {
+        _ = try await signUpStudent(firstName: "Ava")
+        let lamp = try await post("Lamp")
+        _ = try await signUpStudent(firstName: "Ben")
+        let offers = AppServices.live(firebase: backend).offers
+
+        _ = try await offers.submitOffer(OfferDraft(listingID: lamp, kind: .claim))
+
+        await #expect(throws: OfferError.alreadyPending) {
+            try await offers.submitOffer(OfferDraft(listingID: lamp, kind: .claim))
+        }
+    }
+
+    @Test func acceptingClosesTheOtherOffers() async throws {
+        let ava = try await signUpStudentWithEmail(firstName: "Ava")
+        let lamp = try await post("Lamp")
+        let offers = AppServices.live(firebase: backend).offers
+        _ = try await signUpStudent(firstName: "Ben")
+        let bens = try await offers.submitOffer(OfferDraft(listingID: lamp, kind: .claim))
+        _ = try await signUpStudent(firstName: "Cam")
+        let cams = try await offers.submitOffer(OfferDraft(listingID: lamp, kind: .claim))
+        try await signIn(ava.email)
+
+        _ = try await offers.acceptOffer(id: bens.id)
+
+        let statuses = try await offers.offers(forListing: lamp).map { [$0.id: $0.offer.status] }
+        #expect(statuses == [[cams.id: .closed], [bens.id: .accepted]])
+    }
+
+    @Test func declineAndWithdrawSettleOffers() async throws {
+        let ava = try await signUpStudentWithEmail(firstName: "Ava")
+        let lamp = try await post("Lamp")
+        let offers = AppServices.live(firebase: backend).offers
+        _ = try await signUpStudent(firstName: "Ben")
+        let bens = try await offers.submitOffer(OfferDraft(listingID: lamp, kind: .claim))
+        _ = try await signUpStudent(firstName: "Cam")
+        let cams = try await offers.submitOffer(OfferDraft(listingID: lamp, kind: .claim))
+
+        try await offers.withdrawOffer(id: cams.id)
+        try await signIn(ava.email)
+        try await offers.declineOffer(id: bens.id)
+
+        let statuses = try await offers.receivedOffers().map { [$0.id: $0.offer.status] }
+        #expect(statuses == [[cams.id: .withdrawn], [bens.id: .declined]])
+    }
+
+    /// Withdrawing a listing closes the offers on it and withdraws its owner's offers that used it as an item.
+    @Test func withdrawingAListingClosesItsOffers() async throws {
+        let ava = try await signUpStudentWithEmail(firstName: "Ava")
+        let desk = try await post("Desk", options: [.trade])
+        let lamp = try await post("Lamp")
+        _ = try await signUpStudent(firstName: "Ben")
+        let rug = try await post("Rug")
+        let offers = AppServices.live(firebase: backend).offers
+        let claim = try await offers.submitOffer(OfferDraft(listingID: lamp, kind: .claim))
+        let trade = try await offers.submitOffer(OfferDraft(listingID: desk, kind: .offer, itemIDs: [rug]))
+
+        try await offers.withdrawListing(id: rug)
+        try await signIn(ava.email)
+        try await offers.withdrawListing(id: lamp)
+
+        #expect(try await offers.offers(forListing: lamp).map(\.offer.status) == [.closed])
+        #expect(try await offers.offers(forListing: desk).map(\.offer.status) == [.withdrawn])
+        #expect(try await offers.offers(forListing: desk).first?.id == trade.id)
+        #expect(try await offers.offers(forListing: lamp).first?.id == claim.id)
     }
 
     /// App IDs are hashes of Firebase uids, so only people the app has already loaded can be looked up.
