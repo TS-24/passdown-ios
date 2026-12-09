@@ -26,7 +26,7 @@ struct PhotoStepView: View {
             ) {
                 Label("Choose from library", systemImage: "photo.on.rectangle")
             }
-            .buttonStyle(.secondary)
+            .buttonStyle(.primary)
             .disabled(!viewModel.canAddPhotos)
             if CameraPicker.isAvailable {
                 Button("Take a photo", systemImage: "camera") { isCameraPresented = true }
