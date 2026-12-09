@@ -84,7 +84,6 @@ enum Radius {
     static let sm: CGFloat = 12
     static let md: CGFloat = 18
     static let lg: CGFloat = 24
-    static let xl: CGFloat = 26
 }
 
 enum Opacity {
@@ -105,11 +104,9 @@ enum Size {
     static let resultIcon: CGFloat = 112
     static let brandMark: CGFloat = 72
     static let brandMarkTiltDegrees: Double = -10
-    static let codeDigitBox: CGFloat = 56
     static let categoryTileMinWidth: CGFloat = 100
     static let optionTileMinWidth: CGFloat = 150
     static let photoPreviewAspectRatio: CGFloat = 4.0 / 3.0
-    static let descriptionMinHeight: CGFloat = 120
     static let offerThumbnailWidth: CGFloat = 52
     static let offerThumbnailHeight: CGFloat = 42
 }
