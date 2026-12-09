@@ -10,59 +10,58 @@ final class ChatViewModel: ObservableObject {
     @Published private(set) var didFailToSend = false
     @Published private(set) var isSending = false
     @Published private(set) var isDisconnected = false
-    @Published private(set) var meetup: Meetup?
-    @Published private(set) var meetupSpot: MeetupSpot?
+    @Published private(set) var isPickupReminderHidden: Bool
 
     let summary: ChatSummary
     let viewerID: UUID
+    /// The pickup spot the seller chose when posting, or nil if the campus no longer lists it.
+    let pickupSpotName: String?
     private let chatService: ChatServiceProtocol
-    private let safetyService: SafetyServiceProtocol
+    private let settings: UserDefaults
     private let now: () -> Date
 
-    init(summary: ChatSummary, viewerID: UUID, chatService: ChatServiceProtocol, safetyService: SafetyServiceProtocol, now: @escaping () -> Date = Date.init) {
+    /// Chats whose pickup reminder this person hid, so it stays hidden on this device.
+    private static let hiddenPickupRemindersKey = "hiddenPickupReminderChatIDs"
+
+    init(
+        summary: ChatSummary, viewerID: UUID, pickupSpotName: String? = nil, chatService: ChatServiceProtocol,
+        settings: UserDefaults = .standard, now: @escaping () -> Date = Date.init
+    ) {
         self.summary = summary
         self.viewerID = viewerID
+        self.pickupSpotName = pickupSpotName
         self.chatService = chatService
-        self.safetyService = safetyService
+        self.settings = settings
         self.now = now
+        isPickupReminderHidden = Self.hiddenPickupReminderIDs(in: settings).contains(summary.chat.id.uuidString)
     }
 
-    /// The other person still has to answer a proposal I didn't make.
-    var canRespondToMeetup: Bool {
-        meetup?.status == .proposed && meetup?.proposedBy != viewerID
+    /// The header line: what's being exchanged, then where to pick it up.
+    var contextText: String {
+        guard let pickupSpotName else { return summary.offer.chatContextText }
+        return "\(summary.offer.chatContextText) · \(pickupSpotName)"
     }
 
-    func refreshMeetup() async {
-        do {
-            meetup = try await safetyService.meetup(chatID: summary.chat.id)
-            let spots = try await safetyService.meetupSpots()
-            meetupSpot = spots.first { $0.id == meetup?.spotID }
-        } catch {
-            Logger.network.error("Loading the meetup failed: \(error.localizedDescription, privacy: .private)")
-        }
+    /// Each person hides it for themselves; the other person still sees theirs.
+    func hidePickupReminder() {
+        var hiddenIDs = Self.hiddenPickupReminderIDs(in: settings)
+        hiddenIDs.insert(summary.chat.id.uuidString)
+        settings.set(hiddenIDs.sorted(), forKey: Self.hiddenPickupRemindersKey)
+        isPickupReminderHidden = true
     }
 
-    private static let meetupPollInterval: Duration = .seconds(3)
-
-    /// The other person answers a proposal on their own device, so check back while it's pending.
-    func watchPendingMeetup() async {
-        while meetup?.status == .proposed {
-            do {
-                try await Task.sleep(for: Self.meetupPollInterval)
-            } catch {
-                return
-            }
-            await refreshMeetup()
-        }
+    private static func hiddenPickupReminderIDs(in settings: UserDefaults) -> Set<String> {
+        Set(settings.stringArray(forKey: hiddenPickupRemindersKey) ?? [])
     }
 
-    func respondToMeetup(confirm: Bool) async {
-        guard let meetup else { return }
-        do {
-            self.meetup = try await safetyService.respondToMeetup(id: meetup.id, confirm: confirm)
-        } catch {
-            Logger.network.error("Answering the meetup failed: \(error.localizedDescription, privacy: .private)")
-        }
+    /// The pickup time the seller listed; the chat is where the two agree on a different one.
+    var pickupDeadline: Date {
+        summary.offer.listing.listing.availableUntil
+    }
+
+    /// "Pick up by Dec 11 at 8:03 PM", in the campus time zone so both people see the same time.
+    func pickupTimeText(in campusTimeZone: TimeZone) -> String {
+        DeadlineFormatter(timeZone: campusTimeZone).pickupBy(pickupDeadline, now: now())
     }
 
     var isReadOnly: Bool {
@@ -159,7 +158,7 @@ enum ChatRow: Identifiable, Hashable {
 @MainActor
 final class ChatLoaderViewModel: ObservableObject {
     enum State: Equatable {
-        case loading, loaded(ChatSummary, campusTimeZone: TimeZone), failed
+        case loading, loaded(ChatSummary, campusTimeZone: TimeZone, pickupSpotName: String?), failed
     }
 
     @Published private(set) var state: State = .loading
@@ -180,7 +179,9 @@ final class ChatLoaderViewModel: ObservableObject {
             case .chat(let id): try await chatService.chat(id: id)
             case .offer(let offerID): try await chatService.chat(forOffer: offerID)
             }
-            state = .loaded(summary, campusTimeZone: try await campusService.currentCampus().timeZone)
+            let campus = try await campusService.currentCampus()
+            let pickupSpotName = campus.area(withID: summary.offer.listing.listing.pickupAreaID)?.name
+            state = .loaded(summary, campusTimeZone: campus.timeZone, pickupSpotName: pickupSpotName)
         } catch {
             Logger.network.error("Opening a chat failed: \(error.localizedDescription, privacy: .private)")
             state = .failed

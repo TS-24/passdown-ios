@@ -75,6 +75,13 @@ private struct ResultsContent: View {
                 ProgressView()
                 Text("Finding matches…").font(.passdownSubheadline).foregroundStyle(Color.muted)
             }
+        case .failed(.notBuiltYet):
+            // Retrying can't help until the feature exists, so there's no Retry here.
+            StateView(
+                kind: .empty, title: "This search isn't built yet",
+                message: "Searching by description hasn't been connected to the server yet. The search bar on Discover works in the meantime.",
+                systemImage: "hammer"
+            )
         case .failed:
             StateView(kind: .error, title: "Search didn't work", message: "Check your connection and try again.", actionTitle: "Retry") {
                 Task { await viewModel.search() }
@@ -104,6 +111,14 @@ private struct ResultsList: View {
                             .frame(minHeight: Size.minTapTarget)
                     }
                     .disabled(viewModel.isSaved)
+                }
+                if let failure = viewModel.saveFailure {
+                    NoticeCard(
+                        kind: .warning,
+                        message: failure == .notBuiltYet
+                            ? "Saving searches isn't built yet, so this search wasn't saved."
+                            : "Couldn't save this search. Check your connection and try again."
+                    )
                 }
                 if isKeywordFallback {
                     NoticeCard(kind: .info, message: "Showing keyword matches.")

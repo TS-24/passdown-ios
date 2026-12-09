@@ -10,7 +10,7 @@ final class SearchViewModel: ObservableObject {
     }
 
     enum State: Equatable {
-        case idle, loading, loaded(SearchResponse), failed
+        case idle, loading, loaded(SearchResponse), failed(FailureReason)
     }
 
     static let suggestions = ["free or cheap furniture", "a bookshelf I can trade my lamp for", "cheap mini fridge near North Campus this week"]
@@ -19,6 +19,8 @@ final class SearchViewModel: ObservableObject {
     @Published var activeChips: Set<Chip> = []
     @Published private(set) var state: State = .idle
     @Published private(set) var isSaved = false
+    /// Why the last Save search didn't stick, shown under the button.
+    @Published private(set) var saveFailure: FailureReason?
 
     private let searchService: SearchServiceProtocol
     private let savedSearchService: SavedSearchServiceProtocol?
@@ -34,11 +36,13 @@ final class SearchViewModel: ObservableObject {
     /// Keeps this query so new matches get counted and, with alerts on, pushed.
     func saveSearch() async {
         guard let savedSearchService, !isSaved, !trimmedQuery.isEmpty else { return }
+        saveFailure = nil
         do {
             _ = try await savedSearchService.saveSearch(query: trimmedQuery)
             isSaved = true
         } catch {
             Logger.network.error("Saving the search failed: \(error.localizedDescription, privacy: .private)")
+            saveFailure = FailureReason(error)
         }
     }
 
@@ -59,7 +63,7 @@ final class SearchViewModel: ObservableObject {
             state = .loaded(try await searchService.search(trimmedQuery))
         } catch {
             Logger.network.error("Search failed: \(error.localizedDescription, privacy: .private)")
-            state = .failed
+            state = .failed(FailureReason(error))
         }
     }
 
