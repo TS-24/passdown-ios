@@ -60,6 +60,41 @@ struct CreateListingViewModelTests {
         #expect(viewModel.draft.priceDollars == nil)
     }
 
+    @Test func pickingFreeClearsTheOtherOptions() {
+        let viewModel = makeViewModel()
+        viewModel.toggle(.sell)
+        viewModel.priceText = "30"
+        viewModel.toggle(.trade)
+
+        viewModel.toggle(.free)
+
+        #expect(viewModel.draft.options == [.free])
+        #expect(viewModel.draft.priceDollars == nil)
+    }
+
+    @Test func pickingAnotherOptionClearsFree() {
+        let viewModel = makeViewModel()
+        viewModel.toggle(.free)
+
+        viewModel.toggle(.trade)
+
+        #expect(viewModel.draft.options == [.trade])
+    }
+
+    @Test func freeAndTheOtherOptionsLockEachOtherOut() {
+        let viewModel = makeViewModel()
+        #expect(ExchangeOption.allCases.allSatisfy { viewModel.canSelect($0) })
+
+        viewModel.toggle(.free)
+        #expect(viewModel.canSelect(.free))
+        #expect(!viewModel.canSelect(.sell) && !viewModel.canSelect(.trade) && !viewModel.canSelect(.bid))
+
+        viewModel.toggle(.free)
+        viewModel.toggle(.sell)
+        #expect(!viewModel.canSelect(.free))
+        #expect(viewModel.canSelect(.trade) && viewModel.canSelect(.bid))
+    }
+
     @Test func freeOnlyHidesPrice() {
         let viewModel = makeViewModel()
 

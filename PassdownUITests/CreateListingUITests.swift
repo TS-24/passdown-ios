@@ -43,6 +43,9 @@ final class CreateListingUITests: DummyDataUITestCase {
         button(app, startingWith: "Sell").tap()
         button(app, startingWith: "Free").tap()
         XCTAssertFalse(app.textFields["Price"].exists)
+        for option in ["Sell", "Trade", "Bid"] {
+            XCTAssertFalse(button(app, startingWith: option).isEnabled, "\(option) can't be added to Free")
+        }
         app.buttons["Continue"].tap()
 
         XCTAssertFalse(element(app, containing: "Stop accepting bids").exists)

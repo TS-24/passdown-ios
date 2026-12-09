@@ -142,10 +142,18 @@ final class CreateListingViewModel: ObservableObject {
         }
     }
 
+    /// Free stands alone, so it and the other options lock each other out. A picked option can always be unpicked.
+    func canSelect(_ option: ExchangeOption) -> Bool {
+        draft.options.contains(option) || draft.options.allSatisfy { ($0 == .free) == (option == .free) }
+    }
+
     func toggle(_ option: ExchangeOption) {
         if draft.options.contains(option) {
             draft.options.remove(option)
+        } else if option == .free {
+            draft.options = [.free]
         } else {
+            draft.options.remove(.free)
             draft.options.insert(option)
         }
         if !draft.options.contains(.sell) { draft.priceDollars = nil }
