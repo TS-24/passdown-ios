@@ -8,8 +8,26 @@ final class ProfileViewModel: ObservableObject {
     @Published private(set) var profile: PublicProfile?
     @Published private(set) var exchangesToRate: [OfferSummary] = []
     @Published private(set) var didFail = false
-    /// Offers on my listings waiting for Accept or Decline, shown on Profile's Activity row.
-    @Published private(set) var needsResponseCount = 0
+    /// Offers on my listings waiting for Accept or Decline, newest first, the same order as Activity.
+    @Published private(set) var needsResponse: [ActivityItem] = []
+    /// A swipe-to-Decline that didn't go through; the offer stays on the card.
+    @Published private(set) var declineFailed = false
+
+    /// Whether the card is opened past its first few offers ("Show 2 more").
+    @Published private(set) var showsAllNeedsResponse = false
+
+    /// How many waiting offers the card shows before "Show more".
+    static let previewLimit = 3
+
+    var needsResponseCount: Int { needsResponse.count }
+    var visibleNeedsResponse: [ActivityItem] {
+        showsAllNeedsResponse ? needsResponse : Array(needsResponse.prefix(Self.previewLimit))
+    }
+    var hiddenNeedsResponseCount: Int { needsResponse.count - visibleNeedsResponse.count }
+
+    func toggleShowsAllNeedsResponse() {
+        showsAllNeedsResponse.toggle()
+    }
 
     let user: UserSummary
     private let profileService: PublicProfileServiceProtocol
@@ -50,16 +68,34 @@ final class ProfileViewModel: ObservableObject {
             Logger.network.error("Loading my profile failed: \(error.localizedDescription, privacy: .private)")
             didFail = true
         }
-        await loadNeedsResponseCount()
+        await loadNeedsResponse()
     }
 
-    /// Kept apart from the stats so a missing count never hides the profile.
-    private func loadNeedsResponseCount() async {
+    /// Kept apart from the stats so missing offers never hide the profile.
+    private func loadNeedsResponse() async {
         do {
-            needsResponseCount = try await offerService.receivedOffers().filter(\.needsSellerResponse).count
+            needsResponse = try await offerService.receivedOffers()
+                .filter(\.needsSellerResponse)
+                .map(ActivityItem.incoming)
+                .sorted { $0.date > $1.date }
         } catch {
-            Logger.network.error("Counting offers to answer failed: \(error.localizedDescription, privacy: .private)")
+            Logger.network.error("Loading offers to answer failed: \(error.localizedDescription, privacy: .private)")
+            needsResponse = []
         }
+    }
+
+    /// Declines a waiting offer straight from the card, then refreshes so it leaves.
+    func decline(_ item: ActivityItem) async {
+        guard case .receivedOffer(let offer) = item.destination else { return }
+        declineFailed = false
+        do {
+            try await offerService.declineOffer(id: offer.id)
+        } catch {
+            Logger.network.error("Declining from Profile failed: \(error.localizedDescription, privacy: .private)")
+            declineFailed = true
+            return
+        }
+        await loadNeedsResponse()
     }
 
     /// The other person in an exchange: the bidder if I sold, the seller if I bid.

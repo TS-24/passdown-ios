@@ -10,6 +10,9 @@ struct ProfileView: View {
     @State private var isConfirmingDelete = false
     @State private var path = NavigationPath()
     @Environment(NavigationRouter.self) private var router
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// After the first load, Profile waits for the Back slide to finish so a handled offer leaves in view.
+    @State private var hasLoaded = false
     private let onCreate: () -> Void
 
     init(viewModel: @autoclosure @escaping () -> ProfileViewModel, viewer: Profile, services: AppServices, onCreate: @escaping () -> Void = {}) {
@@ -27,6 +30,10 @@ struct ProfileView: View {
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
                 }
+                if !viewModel.needsResponse.isEmpty {
+                    NeedsResponseSection(viewModel: viewModel, animation: cardAnimation)
+                        .transition(cardTransition)
+                }
                 Section {
                     if viewer.role == .student {
                         NavigationLink(value: ProfileRoute.myListings) {
@@ -34,7 +41,7 @@ struct ProfileView: View {
                         }
                     }
                     NavigationLink(value: ProfileRoute.activity()) {
-                        SettingsRow(systemImage: "arrow.triangle.2.circlepath", title: "Activity", subtitle: activitySubtitle)
+                        SettingsRow(systemImage: "arrow.triangle.2.circlepath", title: "Activity", subtitle: "Offers, chats, and pickups")
                     }
                 }
                 if !viewModel.exchangesToRate.isEmpty {
@@ -75,8 +82,9 @@ struct ProfileView: View {
             }
             .scrollContentBackground(.hidden)
             .background(Color.canvas)
+            .animation(cardAnimation, value: viewModel.needsResponse.map(\.id))
             .navigationTitle(Text(AppTab.profile.title))
-            .task { await viewModel.load() }
+            .task { await loadAfterReturning() }
             .refreshable { await viewModel.load() }
             .navigationDestination(for: SavedSearchesRoute.self) { _ in
                 SavedSearchesView(
@@ -86,6 +94,9 @@ struct ProfileView: View {
             }
             .navigationDestination(for: ProfileRoute.self) { route in
                 profileDestination(route)
+            }
+            .navigationDestination(for: ReceivedOfferRoute.self) { route in
+                ReviewOfferView(offer: route.offer, services: services)
             }
             .listingDestinations(viewer: viewer, services: services)
             .onChange(of: router.pendingRoute, initial: true) { _, route in
@@ -109,9 +120,31 @@ struct ProfileView: View {
 }
 
 extension ProfileView {
-    private var activitySubtitle: Text {
-        let count = viewModel.needsResponseCount
-        return count > 0 ? Text("^[\(count) offer](inflect: true) waiting on you") : Text("Offers, chats, and pickups")
+    /// Long enough to cover the Back slide from the Review screen.
+    private static let returnSettleDelay: Duration = .milliseconds(450)
+    /// Slow enough to watch an offer leave the card.
+    private static let cardAnimationSeconds: Double = 0.7
+
+    private var cardAnimation: Animation {
+        reduceMotion ? .easeInOut(duration: Self.cardAnimationSeconds) : .smooth(duration: Self.cardAnimationSeconds)
+    }
+
+    /// The first visit loads right away; coming back waits until Profile is on screen, then refreshes.
+    private func loadAfterReturning() async {
+        if hasLoaded {
+            do {
+                try await Task.sleep(for: Self.returnSettleDelay)
+            } catch {
+                return // Left Profile again before the wait ended; the next visit reloads.
+            }
+        }
+        hasLoaded = true
+        await viewModel.load()
+    }
+
+    /// Slides in from the top; a plain fade when Reduce Motion is on.
+    private var cardTransition: AnyTransition {
+        reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity)
     }
 
     @ViewBuilder
@@ -173,6 +206,108 @@ private struct ProfileSummary: View {
             }
         }
         .padding(.horizontal, Spacing.md)
+    }
+}
+
+/// The offers waiting on me, right under my stats: tap one to review it, or swipe it left to decline.
+private struct NeedsResponseSection: View {
+    @ObservedObject var viewModel: ProfileViewModel
+    /// Profile's card animation, so opening the card moves at the same pace as an offer leaving it.
+    let animation: Animation
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Section {
+            ForEach(viewModel.visibleNeedsResponse) { item in
+                if case .receivedOffer(let offer) = item.destination {
+                    NavigationLink(value: ReceivedOfferRoute(offer: offer)) {
+                        NeedsResponseRow(item: item)
+                    }
+                    // A full swipe doesn't decline by itself, so a stray swipe can't turn an offer down.
+                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                        Button(role: .destructive) {
+                            Task { await viewModel.decline(item) }
+                        } label: {
+                            Label("Decline", systemImage: "xmark")
+                        }
+                    }
+                    .transition(reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
+                }
+            }
+            if viewModel.needsResponseCount > ProfileViewModel.previewLimit {
+                ShowMoreButton(hiddenCount: viewModel.hiddenNeedsResponseCount) {
+                    withAnimation(animation) { viewModel.toggleShowsAllNeedsResponse() }
+                }
+            }
+            if viewModel.declineFailed {
+                NoticeCard(kind: .warning, message: "Couldn't decline that offer. Try again, or open it to review.")
+            }
+        } header: {
+            HStack(spacing: Spacing.xs) {
+                Text("Needs your response")
+                Text(viewModel.needsResponseCount, format: .number)
+                    .contentTransition(.numericText())
+                    .foregroundStyle(Color.deadline)
+            }
+            .font(.passdownHeadline)
+            .foregroundStyle(Color.ink)
+            .textCase(nil)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+        }
+    }
+}
+
+/// "Show 2 more" while the card is closed, "Show less" once it's open.
+private struct ShowMoreButton: View {
+    let hiddenCount: Int
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Label {
+                if hiddenCount > 0 {
+                    Text("Show \(hiddenCount) more")
+                } else {
+                    Text("Show less")
+                }
+            } icon: {
+                Image(systemName: "chevron.down")
+                    .rotationEffect(.degrees(hiddenCount > 0 ? 0 : 180))
+            }
+            .font(.passdownSubheadlineEmphasized)
+            .foregroundStyle(Color.brand)
+            .frame(maxWidth: .infinity, minHeight: Size.minTapTarget)
+        }
+    }
+}
+
+/// A compact offer row: Profile previews offers, so the full Activity row (badge and button) would crowd it.
+private struct NeedsResponseRow: View {
+    /// Smaller than Activity's thumbnail, so three offers fit without pushing the rest of Profile away.
+    private static let thumbnailSide: CGFloat = 44
+
+    let item: ActivityItem
+
+    var body: some View {
+        HStack(spacing: Spacing.sm) {
+            ListingThumbnail(url: item.thumbnail.coverPhotoURL, category: item.thumbnail.listing.category, tint: item.thumbnail.listing.sortedOptions.first ?? .free)
+                .frame(width: Self.thumbnailSide, height: Self.thumbnailSide)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                Text(verbatim: item.title)
+                    .font(.passdownSubheadlineEmphasized)
+                    .foregroundStyle(Color.ink)
+                    .lineLimit(1)
+                Text(verbatim: item.detail)
+                    .font(.passdownFootnote)
+                    .foregroundStyle(Color.muted)
+                    .lineLimit(2)
+            }
+        }
+        .frame(minHeight: Size.minTapTarget)
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(Text("Opens the offer to accept or decline"))
     }
 }
 

@@ -48,8 +48,8 @@ final class SafetyUITests: DummyDataUITestCase {
     func testRateExchange() throws {
         let app = launchApp()
         app.tabBars.buttons["Profile"].tap()
-        let rate = element(app, containing: "Rate Noah K.")
-        XCTAssertTrue(rate.waitForExistence(timeout: 5))
+        let rate = app.scrollTo(element(app, containing: "Rate Noah K."))
+        XCTAssertTrue(rate.exists)
         rate.tap()
 
         XCTAssertTrue(element(app, containing: "How was your exchange with Noah").waitForExistence(timeout: 5))
