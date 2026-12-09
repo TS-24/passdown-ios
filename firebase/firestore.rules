@@ -439,6 +439,28 @@ service cloud.firestore {
       allow create: if signedIn() && validRating(ratingID, request.resource.data);
     }
 
+    // Offers are private to their two parties, so Passed Down also writes this record for profiles to
+    // count. Filed under the offer, so each exchange counts once.
+    match /exchanges/{offerID} {
+      allow read: if signedIn() && resource.data.campus_id == myCampusID();
+      allow create: if signedIn() && validExchange(offerID, request.resource.data);
+    }
+
+    function validExchange(offerID, exchange) {
+      let offer = get(/databases/$(database)/documents/offers/$(offerID)).data;
+      return exchange.keys().hasOnly(['id', 'offer_id', 'listing_id', 'seller_id', 'bidder_id', 'campus_id', 'created_at'])
+        && exchange.get('id', offerID) == offerID
+        && exchange.offer_id == offerID
+        && offer.status == 'accepted'
+        && offer.seller_id == request.auth.uid
+        && passedDown(offer.listing_id)
+        && exchange.listing_id == offer.listing_id
+        && exchange.seller_id == offer.seller_id
+        && exchange.bidder_id == offer.bidder_id
+        && exchange.campus_id == offer.campus_id
+        && exchange.created_at == request.time;
+    }
+
     // Write-only from the app; moderators read them in the console.
     match /reports/{reportID} {
       allow create: if signedIn()
