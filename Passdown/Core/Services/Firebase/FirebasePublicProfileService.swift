@@ -16,15 +16,30 @@ struct FirebasePublicProfileService: PublicProfileServiceProtocol, @unchecked Se
         async let campusName = campuses.name(ofCampus: campusID)
         async let passedDownCount = passedDownCount(uid: uid, campusID: campusID)
         async let ratings = ratings(of: uid, campusID: campusID)
+        async let exchangeCount = exchangeCount(uid: uid, campusID: campusID)
         var user = UserSummary(profile)
-        let (name, passedDown, rating) = try await (campusName, passedDownCount, ratings)
+        let (name, passedDown, rating, exchanges) = try await (campusName, passedDownCount, ratings, exchangeCount)
         user.rating = rating.average
-        // Offers are private to their two parties, so no one else can count them, and exchanges
-        // can't complete on Firebase yet. Counting them needs a record Passed Down writes (Phase 6).
         return PublicProfile(
-            user: user, campusName: name, exchangeCount: 0, passedDownCount: passedDown,
+            user: user, campusName: name, exchangeCount: exchanges, passedDownCount: passedDown,
             rating: rating.average, ratingCount: rating.count
         )
+    }
+
+    /// Exchanges as either party, from the records Passed Down writes: offers are private to their two parties.
+    func exchangeCount(uid: String, campusID: String) async throws -> Int {
+        async let asSeller = exchangeCount(uid: uid, as: "seller_id", campusID: campusID)
+        async let asBidder = exchangeCount(uid: uid, as: "bidder_id", campusID: campusID)
+        return try await asSeller + asBidder
+    }
+
+    private func exchangeCount(uid: String, as party: String, campusID: String) async throws -> Int {
+        try await firestore.collection("exchanges")
+            .whereField("campus_id", isEqualTo: campusID)
+            .whereField(party, isEqualTo: uid)
+            .count
+            .getAggregation(source: .server)
+            .count.intValue
     }
 
     private func passedDownCount(uid: String, campusID: String) async throws -> Int {
