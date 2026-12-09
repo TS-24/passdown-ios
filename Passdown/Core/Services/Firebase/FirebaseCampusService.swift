@@ -21,10 +21,16 @@ struct FirebaseCampusService: CampusServiceProtocol, @unchecked Sendable {
         return snapshot.documents.first.flatMap { UUID(uuidString: $0.documentID) }
     }
 
-    func currentCampus() async throws -> Campus {
+    /// The signed-in student's campus, from their profile.
+    func campusID() async throws -> String {
         guard let uid = auth.currentUser?.uid else { throw FirebaseServiceError.notSignedIn }
         let profile = try await firestore.document("profiles/\(uid)").getDocument()
         guard let campusID = profile.get("campus_id") as? String else { throw FirebaseServiceError.missingProfile }
+        return campusID
+    }
+
+    func currentCampus() async throws -> Campus {
+        let campusID = try await self.campusID()
         let campus = try await firestore.document("campuses/\(campusID)").getDocument()
         let areas = try await firestore.collection("campuses/\(campusID)/areas").order(by: "name").getDocuments()
         let areaFields = areas.documents.map { $0.data().merging(["id": $0.documentID]) { _, id in id } }

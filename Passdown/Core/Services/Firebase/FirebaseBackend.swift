@@ -19,6 +19,7 @@ struct FirebaseBackend: Sendable {
     let profile: FirebaseProfileService
     let listing: FirebaseListingService
     let campus: FirebaseCampusService
+    let feed: FirebaseFeedService
 
     init(app: FirebaseApp) {
         let auth = Auth.auth(app: app)
@@ -27,6 +28,7 @@ struct FirebaseBackend: Sendable {
         profile = FirebaseProfileService(auth: auth, firestore: firestore, campuses: campus)
         self.auth = FirebaseAuthService(auth: auth, campuses: campus, profiles: profile)
         listing = FirebaseListingService(auth: auth, firestore: firestore)
+        feed = FirebaseFeedService(firestore: firestore, campuses: campus, profiles: profile, listings: listing)
     }
 
     /// The live project, configured from GoogleService-Info.plist.

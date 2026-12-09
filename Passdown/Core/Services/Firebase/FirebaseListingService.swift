@@ -120,7 +120,7 @@ struct FirebaseListingService: ListingServiceProtocol, @unchecked Sendable {
         ]
     }
 
-    private static func listing(from snapshot: DocumentSnapshot) throws -> Listing {
+    static func listing(from snapshot: DocumentSnapshot) throws -> Listing {
         guard let ownerUID = snapshot.get("owner_id") as? String else { throw FirebaseServiceError.malformedDocument }
         return try snapshot.decoded(as: Listing.self, replacing: [
             "id": snapshot.documentID,

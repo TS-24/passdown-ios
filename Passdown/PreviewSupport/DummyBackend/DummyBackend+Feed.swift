@@ -5,7 +5,7 @@ extension DummyBackend: FeedServiceProtocol {
         let now = Date.now
         let matching = listings
             .filter { $0.status == .active && !$0.isExpired(now: now) && isVisible($0) && !isBlocked($0.ownerID) }
-            .filter { request.filters.matches($0) && matches($0, query: request.query) }
+            .filter { request.matches($0) }
             .sorted(by: Self.isNewer)
         let remaining = request.cursor.map { cursor in matching.filter { Self.isNewer(cursor, than: $0) } } ?? matching
         let page = Array(remaining.prefix(request.limit))
@@ -28,13 +28,6 @@ extension DummyBackend: FeedServiceProtocol {
     private static func isNewer(_ cursor: FeedCursor, than listing: Listing) -> Bool {
         if cursor.createdAt != listing.createdAt { return cursor.createdAt > listing.createdAt }
         return cursor.id.uuidString > listing.id.uuidString
-    }
-
-    /// Every word must appear in the title, description, or category name.
-    private func matches(_ listing: Listing, query: String) -> Bool {
-        let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
-        let haystack = [listing.title, listing.description, String(localized: listing.category.displayName)]
-        return words.allSatisfy { word in haystack.contains { $0.localizedStandardContains(word) } }
     }
 }
 
