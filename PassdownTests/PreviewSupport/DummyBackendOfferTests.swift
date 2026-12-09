@@ -15,7 +15,7 @@ struct DummyBackendOfferTests {
     }
 
     private func signIn(_ backend: DummyBackend, as name: String) async throws {
-        _ = try await backend.verifyEmailCode(email: "\(name)@\(DummySeed.campusDomain)", code: "123456")
+        _ = try await backend.signIn(email: "\(name)@\(DummySeed.campusDomain)", password: "password")
     }
 
     @Test func acceptReservesListingAndItems() async throws {

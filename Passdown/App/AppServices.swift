@@ -1,4 +1,3 @@
-import FirebaseCore
 import Foundation
 import OSLog
 
@@ -21,23 +20,27 @@ struct AppServices: Sendable {
 
     /// One instance for the app's lifetime, so every screen sees the same dummy data.
     static let shared: AppServices = {
+        let launchArguments = ProcessInfo.processInfo.arguments
         let useDummyData = usesDummyData(
             infoValue: Bundle.main.object(forInfoDictionaryKey: "UseDummyData") as? String,
-            launchArguments: ProcessInfo.processInfo.arguments
+            launchArguments: launchArguments
         )
-        guard useDummyData else {
-            // Only live mode needs GoogleService-Info.plist, so dummy mode and tests run without it.
-            FirebaseApp.configure()
-            return live()
-        }
+        guard useDummyData else { return live(firebase: firebaseBackend(launchArguments: launchArguments)) }
         Logger.app.notice("Using dummy data; Firebase is not contacted")
         return dummy()
     }()
 
     static let forceDummyDataArgument = "-dummyData"
+    /// Debug builds only: live mode against `firebase emulators:start` instead of the real project.
+    static let firebaseEmulatorsArgument = "-firebaseEmulators"
 
     static func usesDummyData(infoValue: String?, launchArguments: [String]) -> Bool {
-        launchArguments.contains(forceDummyDataArgument) || infoValue == "YES"
+        if launchArguments.contains(forceDummyDataArgument) { return true }
+        #if DEBUG
+        // Asking for the emulators means live mode, so demos don't need the xcconfig changed.
+        if launchArguments.contains(firebaseEmulatorsArgument) { return false }
+        #endif
+        return infoValue == "YES"
     }
 
     static func dummy() -> AppServices {
@@ -59,13 +62,13 @@ struct AppServices: Sendable {
         )
     }
 
-    static func live() -> AppServices {
+    static func live(firebase: FirebaseBackend) -> AppServices {
         let notBuilt = BackendNotBuiltService()
         return AppServices(
-            auth: notBuilt,
-            profile: notBuilt,
-            listing: notBuilt,
-            campus: notBuilt,
+            auth: firebase.auth,
+            profile: firebase.profile,
+            listing: firebase.listing,
+            campus: firebase.campus,
             feed: notBuilt,
             publicProfiles: notBuilt,
             offers: notBuilt,
@@ -76,5 +79,16 @@ struct AppServices: Sendable {
             search: notBuilt,
             savedSearches: notBuilt
         )
+    }
+
+    /// Only live mode reads GoogleService-Info.plist, so dummy mode and tests run without it.
+    private static func firebaseBackend(launchArguments: [String]) -> FirebaseBackend {
+        #if DEBUG
+        if launchArguments.contains(firebaseEmulatorsArgument) {
+            Logger.app.notice("Using the local Firebase emulators")
+            return .emulators()
+        }
+        #endif
+        return .production()
     }
 }

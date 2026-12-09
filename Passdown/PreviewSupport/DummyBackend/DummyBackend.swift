@@ -39,6 +39,8 @@ actor DummyBackend {
     var savedSearches: [SavedSearch]
     var deletedUserIDs: Set<UUID> = []
     var currentUserID: UUID?
+    /// Signed up but not confirmed yet. Dummy inboxes confirm the moment the student checks.
+    var unconfirmedEmail: String?
 
     init(seed: DummySeed = .make()) {
         campus = seed.campus
@@ -87,18 +89,28 @@ actor DummyBackend {
 // MARK: - Auth and profile
 
 extension DummyBackend: AuthServiceProtocol {
-    func sendEmailCode(to email: String) async throws {
-        // Any school address works for now, not just the seeded campus's domain.
+    /// Any password works. A seeded student signs straight in; anyone else confirms their email first.
+    func signIn(email: String, password: String) async throws -> SignInResult {
+        // Any school address works, not just the seeded campus's domain.
         let domain = email.lowercased().split(separator: "@").last.map(String.init) ?? ""
         guard email.contains("@"), domain.hasSuffix(".edu"), domain.count > ".edu".count else { throw AuthError.domainNotAllowed }
+        if let userID = emails[email], let profile = profiles[userID] {
+            currentUserID = userID
+            return .signedIn(profile)
+        }
+        unconfirmedEmail = email
+        return .needsEmailVerification
     }
 
-    /// Any 6-digit code works. A seeded email signs in as that person; a new one goes to profile setup.
-    func verifyEmailCode(email: String, code: String) async throws -> Profile? {
-        let userID = emails[email] ?? UUID()
-        emails[email] = userID
+    func resendVerificationEmail() async throws {}
+
+    func checkEmailVerification() async throws -> SignInResult {
+        guard let unconfirmedEmail else { throw DummyBackendError.notSignedIn }
+        let userID = emails[unconfirmedEmail] ?? UUID()
+        emails[unconfirmedEmail] = userID
         currentUserID = userID
-        return profiles[userID]
+        self.unconfirmedEmail = nil
+        return .signedIn(profiles[userID])
     }
 
     func currentSession() async -> AuthSession? {

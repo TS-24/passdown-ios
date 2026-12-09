@@ -49,7 +49,7 @@ struct SavedSearchesViewModelTests {
 /// The dummy backend's stand-in for the `saved-search-alerts` function and `delete_account`.
 struct DummyBackendSavedSearchTests {
     private func signIn(_ backend: DummyBackend, as name: String) async throws {
-        _ = try await backend.verifyEmailCode(email: "\(name)@\(DummySeed.campusDomain)", code: "123456")
+        _ = try await backend.signIn(email: "\(name)@\(DummySeed.campusDomain)", password: "password")
     }
 
     private func postListing(_ backend: DummyBackend, as name: String, title: String, options: Set<ExchangeOption>, category: ListingCategory, visibility: ListingVisibility = .campusOnly) async throws {
@@ -133,8 +133,9 @@ struct DummyBackendSavedSearchTests {
         await #expect(throws: DummyBackendError.notFound) {
             try await backend.publicProfile(userID: PreviewData.jordan.id)
         }
-        let signedInAgain = try await backend.verifyEmailCode(email: "jordan@\(DummySeed.campusDomain)", code: "123456")
-        #expect(signedInAgain == nil, "The old profile must not come back")
+        let signedInAgain = try await backend.signIn(email: "jordan@\(DummySeed.campusDomain)", password: "password")
+        #expect(signedInAgain == .needsEmailVerification, "The deleted account must sign up again")
+        #expect(try await backend.checkEmailVerification() == .signedIn(nil), "The old profile must not come back")
     }
 }
 

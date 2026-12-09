@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Sign-up navigation: Welcome, email, code, profile setup, verified.
+/// Sign-up navigation: Welcome, email and password, inbox check, profile setup, verified.
 struct OnboardingFlowView: View {
     enum Entry {
         /// Fresh install or signed out.
@@ -54,8 +54,8 @@ struct OnboardingFlowView: View {
             )
         case .email:
             VerifyEmailView(viewModel: viewModel)
-        case .code:
-            VerifyCodeView(viewModel: viewModel)
+        case .checkInbox:
+            CheckInboxView(viewModel: viewModel)
         case .profile:
             ProfileSetupView(viewModel: viewModel)
         case .verified:

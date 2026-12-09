@@ -123,14 +123,29 @@ struct DummyBackendFeedTests {
 /// Sign-up accepts any school address for now, not just the seeded campus's domain.
 struct DummyBackendSignUpTests {
     @Test(arguments: ["sam@stanford.edu", "Ava@Northlake.EDU", "lee@cs.uw.edu"])
-    func anyEduEmailGetsACode(email: String) async throws {
-        try await DummyBackend().sendEmailCode(to: email)
+    func anyNewEduEmailConfirmsThenSetsUpAProfile(email: String) async throws {
+        let backend = DummyBackend()
+        try await backend.signOut()
+
+        #expect(try await backend.signIn(email: email, password: "password") == .needsEmailVerification)
+        #expect(await backend.currentSession() == nil)
+        #expect(try await backend.checkEmailVerification() == .signedIn(nil))
+        #expect(await backend.currentSession() != nil)
+    }
+
+    @Test func seededStudentSignsStraightIn() async throws {
+        let backend = DummyBackend()
+        try await backend.signOut()
+
+        let result = try await backend.signIn(email: "jordan@\(DummySeed.campusDomain)", password: "password")
+
+        #expect(result == .signedIn(PreviewData.jordan))
     }
 
     @Test(arguments: ["ava@gmail.com", "ava@northlake.edu.com", "ava@edu"])
     func nonEduEmailIsRejected(email: String) async {
         await #expect(throws: AuthError.domainNotAllowed) {
-            try await DummyBackend().sendEmailCode(to: email)
+            try await DummyBackend().signIn(email: email, password: "password")
         }
     }
 }

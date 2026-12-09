@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { initializeTestEnvironment } from '@firebase/rules-unit-testing';
-import { doc, serverTimestamp, setDoc, Timestamp } from 'firebase/firestore';
+import { Bytes, doc, serverTimestamp, setDoc, Timestamp } from 'firebase/firestore';
 
 export const ids = {
   northlake: 'campus-northlake',
@@ -12,6 +12,9 @@ export const ids = {
   sky: 'user-sky',
   fridge: 'listing-fridge',
   desk: 'listing-desk',
+  fridgePhoto: 'photo-fridge',
+  deskPhoto: 'photo-desk',
+  draftPhoto: 'photo-draft',
 };
 
 export function setUpEnvironment() {
@@ -22,7 +25,7 @@ export function setUpEnvironment() {
 }
 
 // Northlake (Jordan and Marcus) and Southport (Sky), each with one pickup area, plus Jordan's
-// active fridge and reserved desk.
+// active fridge and reserved desk, a photo of each, and a photo for a listing not published yet.
 export async function seed(testEnv) {
   await testEnv.clearFirestore();
   await testEnv.withSecurityRulesDisabled(async (context) => {
@@ -36,6 +39,9 @@ export async function seed(testEnv) {
     await setDoc(doc(db, 'profiles', ids.sky), profile(ids.sky, ids.southport, { first_name: 'Sky', created_at: Timestamp.now() }));
     await setDoc(doc(db, 'listings', ids.fridge), listing({ id: ids.fridge, created_at: Timestamp.now() }));
     await setDoc(doc(db, 'listings', ids.desk), listing({ id: ids.desk, title: 'Desk', status: 'reserved', created_at: Timestamp.now() }));
+    await setDoc(doc(db, 'photos', ids.fridgePhoto), photo({ listing_id: ids.fridge, created_at: Timestamp.now() }));
+    await setDoc(doc(db, 'photos', ids.deskPhoto), photo({ listing_id: ids.desk, created_at: Timestamp.now() }));
+    await setDoc(doc(db, 'photos', ids.draftPhoto), photo({ listing_id: 'listing-new', created_at: Timestamp.now() }));
   });
 }
 
@@ -78,6 +84,21 @@ export function listing(overrides = {}) {
     created_at: serverTimestamp(),
     ...overrides,
   };
+}
+
+// A JPEG Jordan uploaded for the fridge.
+export function photo(overrides = {}) {
+  return {
+    owner_id: ids.jordan,
+    listing_id: ids.fridge,
+    data: jpegBytes(1024),
+    created_at: serverTimestamp(),
+    ...overrides,
+  };
+}
+
+export function jpegBytes(count) {
+  return Bytes.fromUint8Array(new Uint8Array(count));
 }
 
 export function daysFromNow(days) {

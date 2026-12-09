@@ -2,28 +2,33 @@ import Foundation
 
 /// In-memory auth for previews and unit tests.
 actor MockAuthService: AuthServiceProtocol {
-    private(set) var sentCodes: [String] = []
-    private var sendError: AuthError?
-    private var verifyResult: Result<Profile?, AuthError>
+    private(set) var signInEmails: [String] = []
+    private(set) var resendCount = 0
+    private var signInResult: Result<SignInResult, AuthError>
+    private var checkResult: Result<SignInResult, AuthError>
     private var session: AuthSession?
 
-    init(session: AuthSession? = nil, verifyResult: Result<Profile?, AuthError> = .success(nil), sendError: AuthError? = nil) {
+    init(
+        session: AuthSession? = nil,
+        signInResult: Result<SignInResult, AuthError> = .success(.needsEmailVerification),
+        checkResult: Result<SignInResult, AuthError> = .success(.signedIn(nil))
+    ) {
         self.session = session
-        self.verifyResult = verifyResult
-        self.sendError = sendError
+        self.signInResult = signInResult
+        self.checkResult = checkResult
     }
 
-    func setVerifyResult(_ result: Result<Profile?, AuthError>) {
-        verifyResult = result
+    func signIn(email: String, password: String) async throws -> SignInResult {
+        signInEmails.append(email)
+        return try signInResult.get()
     }
 
-    func sendEmailCode(to email: String) async throws {
-        if let sendError { throw sendError }
-        sentCodes.append(email)
+    func resendVerificationEmail() async throws {
+        resendCount += 1
     }
 
-    func verifyEmailCode(email: String, code: String) async throws -> Profile? {
-        try verifyResult.get()
+    func checkEmailVerification() async throws -> SignInResult {
+        try checkResult.get()
     }
 
     func currentSession() async -> AuthSession? {
