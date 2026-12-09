@@ -3,51 +3,6 @@ import Testing
 @testable import Passdown
 
 @MainActor
-struct MeetupPlannerViewModelTests {
-    private let campusTimeZone = TimeZone(identifier: "America/New_York")!
-
-    private func campusTime(day: Int, hour: Int) -> Date {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = campusTimeZone
-        return calendar.date(from: DateComponents(year: 2026, month: 11, day: day, hour: hour))!
-    }
-
-    private func makeViewModel(now: Date) async throws -> MeetupPlannerViewModel {
-        let backend = DummyBackend()
-        let chat = try await backend.chat(id: DummySeed.Chats.deskChatID)
-        let viewModel = MeetupPlannerViewModel(chat: chat, campusTimeZone: campusTimeZone, safetyService: backend, now: { now })
-        await viewModel.load()
-        return viewModel
-    }
-
-    @Test func proposalRequiresSpotAndFutureTime() async throws {
-        let now = campusTime(day: 17, hour: 10)
-        let viewModel = try await makeViewModel(now: now)
-        viewModel.selectedSpotID = nil
-        viewModel.time = now.addingTimeInterval(3_600)
-        #expect(!viewModel.canPropose)
-
-        viewModel.selectedSpotID = DummySeed.Safety.studentUnionLobbyID
-        viewModel.time = now.addingTimeInterval(-60)
-        #expect(!viewModel.canPropose)
-
-        viewModel.time = now.addingTimeInterval(3_600)
-        #expect(viewModel.canPropose)
-    }
-
-    @Test func shareTextContainsOnlyPlaceTimeFirstName() async throws {
-        let viewModel = try await makeViewModel(now: campusTime(day: 17, hour: 10))
-        viewModel.selectedSpotID = DummySeed.Safety.studentUnionLobbyID
-        viewModel.time = campusTime(day: 18, hour: 15)
-
-        let text = viewModel.shareText.replacingOccurrences(of: "\u{202F}", with: " ")
-
-        #expect(text == "Meeting Chris at Student Union lobby, Nov 18 at 3:00 PM ET.")
-        #expect(!text.contains("Chris P"))
-    }
-}
-
-@MainActor
 struct RatingViewModelTests {
     @Test func starsRequiredFeedbackOptional() async throws {
         let backend = DummyBackend()

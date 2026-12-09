@@ -25,22 +25,26 @@ final class SafetyUITests: DummyDataUITestCase {
         XCTAssertFalse(element(app, containing: "Adjustable desk lamp").waitForExistence(timeout: 3), "Blocked person's listing still in the feed")
     }
 
-    /// Jordan proposes the Student Union and Chris confirms.
+    /// The chat reminds both people of the pickup spot from the listing, either can hide it, and there's no meetup planner.
     @MainActor
-    func testPlanMeetup() throws {
-        let app = launchApp()
+    func testChatRemindsOfListedPickupSpot() throws {
+        // An empty list as a launch argument outranks a reminder hidden on an earlier run.
+        let app = launchApp(["-hiddenPickupReminderChatIDs", "()"])
         openChat(app, with: "Chris P.")
 
-        element(app, containing: "Plan a public meetup").tap()
-        XCTAssertTrue(app.staticTexts["Choose a public place"].waitForExistence(timeout: 5))
-        XCTAssertTrue(element(app, containing: "Suggestions only, not institutional approval or a safety guarantee.").exists)
-        snapshot("meetup-planner")
-        app.buttons["Send proposal"].tap()
-        XCTAssertTrue(element(app, containing: "Proposal sent").waitForExistence(timeout: 5))
-        app.navigationBars.buttons["Close"].tap()
+        XCTAssertTrue(element(app, containing: "Pickup at").waitForExistence(timeout: 5), "No pickup reminder in the chat")
+        XCTAssertTrue(element(app, containing: "Pick up by").exists, "The reminder doesn't show the listed pickup time")
+        XCTAssertFalse(element(app, containing: "Plan a public meetup").exists, "The old meetup card is still there")
+        snapshot("chat-pickup-reminder")
 
-        XCTAssertTrue(element(app, containing: "Chris confirmed the meetup").waitForExistence(timeout: 10), "The confirmation never reached the chat")
-        snapshot("meetup-confirmed")
+        app.buttons["Hide pickup reminder"].tap()
+        XCTAssertTrue(element(app, containing: "Pickup at").waitForNonExistence(timeout: 5), "The reminder didn't hide")
+        XCTAssertTrue(element(app, containing: "West Dorms").exists, "The header lost the pickup spot")
+        snapshot("chat-pickup-reminder-hidden")
+
+        app.buttons["More actions"].tap()
+        XCTAssertTrue(app.buttons["Report"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Plan a meetup"].exists, "The meetup planner is still in the menu")
     }
 
     /// Jordan rates Noah for the textbook they already passed down.
