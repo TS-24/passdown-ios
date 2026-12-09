@@ -23,6 +23,9 @@ final class ExchangeLifecycleUITests: DummyDataUITestCase {
         app.buttons["Send"].tap()
         XCTAssertTrue(element(app, containing: "Sounds good, see you then!").waitForExistence(timeout: 6), "The other side's reply didn't stream in")
         snapshot("chat")
+        // The keyboard stays up after Send and covers the tab bar, so leave the chat before switching tabs.
+        app.navigationBars["Sam R."].buttons.firstMatch.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForNonExistence(timeout: 5), "The keyboard is still covering the tab bar")
 
         app.openFromProfile("My listings")
         let markPassedDown = app.buttons["Mark Passed Down"].firstMatch
