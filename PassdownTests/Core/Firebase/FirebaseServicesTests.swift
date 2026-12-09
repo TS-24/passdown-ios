@@ -173,4 +173,87 @@ struct FirebaseServicesTests {
         #expect(secondPage.nextCursor == nil)
         #expect(furniture.items.map(\.id) == [postedIDs[1]])
     }
+
+    /// Passing down and rating aren't on Firebase yet, so the admin API stands in for them; Ben's reads
+    /// still go through the rules.
+    @Test func classmatesProfileShowsTheirStats() async throws {
+        _ = try await signUpStudent(firstName: "Ava")
+        let draft = makeDraft(title: "Desk lamp", category: .decor)
+        _ = try await backend.listing.createListing(draft)
+        let listingPath = "listings/\(draft.listingID.uuidString)"
+        let avaUID = try await FirestoreEmulatorAdmin.string("owner_id", in: listingPath)
+        let campusID = try await FirestoreEmulatorAdmin.string("campus_id", in: listingPath)
+        try await FirestoreEmulatorAdmin.set(["status": ["stringValue": "passed_down"]], in: listingPath)
+        for stars in [4, 5] {
+            try await FirestoreEmulatorAdmin.set([
+                "rater_id": ["stringValue": "rater-\(stars)"],
+                "ratee_id": ["stringValue": avaUID],
+                "campus_id": ["stringValue": campusID],
+                "stars": ["integerValue": "\(stars)"],
+            ], in: "ratings/\(UUID().uuidString)")
+        }
+        _ = try await signUpStudent(firstName: "Ben")
+        let services = AppServices.live(firebase: backend)
+
+        let seller = try await services.feed.listing(id: draft.listingID).seller
+        let profile = try await services.publicProfiles.publicProfile(userID: seller.id)
+
+        #expect(profile.user.displayName == "Ava L.")
+        #expect(profile.campusName == "Northlake University")
+        #expect(profile.passedDownCount == 1)
+        #expect(profile.exchangeCount == 0)
+        #expect(profile.rating == 4.5)
+        #expect(profile.ratingCount == 2)
+        #expect(profile.user.rating == 4.5)
+    }
+
+    @Test func ownProfileStartsWithNoStats() async throws {
+        let me = try await signUpStudent(firstName: "Cam")
+
+        let profile = try await AppServices.live(firebase: backend).publicProfiles.publicProfile(userID: me.id)
+
+        #expect(profile.user.displayName == "Cam L.")
+        #expect(profile.campusName == "Northlake University")
+        #expect(profile.passedDownCount == 0)
+        #expect(profile.exchangeCount == 0)
+        #expect(profile.rating == nil)
+        #expect(profile.ratingCount == 0)
+    }
+
+    /// App IDs are hashes of Firebase uids, so only people the app has already loaded can be looked up.
+    @Test func unseenPersonIsMissing() async throws {
+        _ = try await signUpStudent(firstName: "Dee")
+
+        await #expect(throws: FirebaseServiceError.missingProfile) {
+            try await AppServices.live(firebase: backend).publicProfiles.publicProfile(userID: UUID())
+        }
+    }
+}
+
+/// The Firestore emulator's REST API with its admin token, which skips the security rules.
+private enum FirestoreEmulatorAdmin {
+    private static let documents = "http://127.0.0.1:8080/v1/projects/\(FirebaseBackend.emulatorProjectID)/databases/(default)/documents"
+
+    static func string(_ field: String, in path: String) async throws -> String {
+        let (data, _) = try await URLSession.shared.data(for: request(path))
+        let document = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let fields = try #require(document["fields"] as? [String: [String: Any]])
+        return try #require(fields[field]?["stringValue"] as? String)
+    }
+
+    /// Sets these fields in REST form ({"stringValue": …}), keeping the document's others; creates it if missing.
+    static func set(_ fields: [String: [String: String]], in path: String) async throws {
+        var request = try request(path, query: fields.keys.map { "updateMask.fieldPaths=\($0)" }.joined(separator: "&"))
+        request.httpMethod = "PATCH"
+        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        request.httpBody = try JSONSerialization.data(withJSONObject: ["fields": fields])
+        let (_, response) = try await URLSession.shared.data(for: request)
+        #expect((response as? HTTPURLResponse)?.statusCode == 200)
+    }
+
+    private static func request(_ path: String, query: String? = nil) throws -> URLRequest {
+        var request = URLRequest(url: try #require(URL(string: "\(documents)/\(path)" + (query.map { "?\($0)" } ?? ""))))
+        request.setValue("Bearer owner", forHTTPHeaderField: "Authorization")
+        return request
+    }
 }

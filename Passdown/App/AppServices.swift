@@ -70,7 +70,7 @@ struct AppServices: Sendable {
             listing: firebase.listing,
             campus: firebase.campus,
             feed: firebase.feed,
-            publicProfiles: notBuilt,
+            publicProfiles: firebase.publicProfiles,
             offers: notBuilt,
             chats: notBuilt,
             notifications: NotificationService(),

@@ -7,6 +7,7 @@ struct FirebaseProfileService: ProfileServiceProtocol, @unchecked Sendable {
     let auth: Auth
     let firestore: Firestore
     let campuses: FirebaseCampusService
+    let seenUIDs = SeenFirebaseUIDs()
 
     func currentProfile() async throws -> Profile? {
         guard let uid = auth.currentUser?.uid else { return nil }
@@ -16,7 +17,15 @@ struct FirebaseProfileService: ProfileServiceProtocol, @unchecked Sendable {
     func profile(uid: String) async throws -> Profile? {
         let snapshot = try await firestore.document("profiles/\(uid)").getDocument()
         guard snapshot.exists else { return nil }
-        return try snapshot.decoded(as: Profile.self, replacing: ["id": UUID(firebaseUID: uid).uuidString])
+        let profile = try snapshot.decoded(as: Profile.self, replacing: ["id": UUID(firebaseUID: uid).uuidString])
+        await seenUIDs.record(uid)
+        return profile
+    }
+
+    /// The uid behind an app user ID: the signed-in student's, or one from a profile already loaded.
+    func uid(for userID: UUID) async -> String? {
+        if let uid = auth.currentUser?.uid, UUID(firebaseUID: uid) == userID { return uid }
+        return await seenUIDs.uid(for: userID)
     }
 
     /// The rules set the campus from the verified email and only allow student role and verification.
@@ -41,5 +50,19 @@ struct FirebaseProfileService: ProfileServiceProtocol, @unchecked Sendable {
             classYear: classYear,
             verification: .student
         )
+    }
+}
+
+/// App user IDs are one-way hashes of Firebase uids, so the uid behind an ID is remembered from
+/// each profile the app loads, such as every seller in the feed.
+actor SeenFirebaseUIDs {
+    private var uids: [UUID: String] = [:]
+
+    func record(_ uid: String) {
+        uids[UUID(firebaseUID: uid)] = uid
+    }
+
+    func uid(for userID: UUID) -> String? {
+        uids[userID]
     }
 }

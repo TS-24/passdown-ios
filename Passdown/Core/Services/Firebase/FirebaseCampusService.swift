@@ -29,6 +29,13 @@ struct FirebaseCampusService: CampusServiceProtocol, @unchecked Sendable {
         return campusID
     }
 
+    func name(ofCampus campusID: String) async throws -> String {
+        guard let name = try await firestore.document("campuses/\(campusID)").getDocument().get("name") as? String else {
+            throw FirebaseServiceError.malformedDocument
+        }
+        return name
+    }
+
     func currentCampus() async throws -> Campus {
         let campusID = try await self.campusID()
         let campus = try await firestore.document("campuses/\(campusID)").getDocument()
