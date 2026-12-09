@@ -136,18 +136,10 @@ private struct ListingCardPhoto: View {
     let category: ListingCategory
     let tint: ExchangeOption
 
-    private static let tiltDegrees: Double = -1.5
-
     var body: some View {
-        RoundedRectangle(cornerRadius: Radius.md)
-            .fill(tint.tint)
-            .overlay {
-                photo
-                    .clipShape(RoundedRectangle(cornerRadius: Radius.sm))
-                    .rotationEffect(.degrees(Self.tiltDegrees))
-                    .padding(Spacing.sm)
-            }
+        photo
             .aspectRatio(Size.feedPhotoAspectRatio, contentMode: .fit)
+            .clipShape(RoundedRectangle(cornerRadius: Radius.md))
             .accessibilityHidden(true)
     }
 
