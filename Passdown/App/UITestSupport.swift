@@ -1,13 +1,10 @@
 #if DEBUG
 import OSLog
-import Supabase
 import SwiftData
 import UIKit
 
-/// Launch arguments that let UI tests start from a known session against the local stack.
-/// Debug builds only; seeded users have this password only in supabase/seed.sql.
+/// Launch arguments that let UI tests start from a known state. Debug builds only.
 enum UITestSupport {
-    static let seededUserPassword = "passdown-dev-password"
     private static let samplePhotoSize = CGSize(width: 1_200, height: 900)
 
     @MainActor
@@ -18,14 +15,6 @@ enum UITestSupport {
         }
         if arguments.contains("-uiTestSignedOut") {
             await session.signOut()
-        }
-        if let flagIndex = arguments.firstIndex(of: "-uiTestSignInAs"), arguments.indices.contains(flagIndex + 1) {
-            await session.signOut()
-            do {
-                try await SupabaseClientProvider.shared.auth.signIn(email: arguments[flagIndex + 1], password: seededUserPassword)
-            } catch {
-                Logger.auth.error("UI test sign-in failed: \(error.localizedDescription, privacy: .public)")
-            }
         }
     }
 

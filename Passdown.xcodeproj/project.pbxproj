@@ -7,7 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		A10000000000000000000072 /* Supabase in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000071 /* Supabase */; };
+		993A1E8F30C79989008A7A16 /* FirebaseAuth in Frameworks */ = {isa = PBXBuildFile; productRef = 993A1E8E30C79989008A7A16 /* FirebaseAuth */; };
+		993A1E9330C79989008A7A16 /* FirebaseCore in Frameworks */ = {isa = PBXBuildFile; productRef = 993A1E9230C79989008A7A16 /* FirebaseCore */; };
+		993A1E9930C79989008A7A16 /* FirebaseFirestore in Frameworks */ = {isa = PBXBuildFile; productRef = 993A1E9830C79989008A7A16 /* FirebaseFirestore */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -72,7 +74,9 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				A10000000000000000000072 /* Supabase in Frameworks */,
+				993A1E9930C79989008A7A16 /* FirebaseFirestore in Frameworks */,
+				993A1E9330C79989008A7A16 /* FirebaseCore in Frameworks */,
+				993A1E8F30C79989008A7A16 /* FirebaseAuth in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -144,7 +148,9 @@
 			);
 			name = Passdown;
 			packageProductDependencies = (
-				A10000000000000000000071 /* Supabase */,
+				993A1E8E30C79989008A7A16 /* FirebaseAuth */,
+				993A1E9230C79989008A7A16 /* FirebaseCore */,
+				993A1E9830C79989008A7A16 /* FirebaseFirestore */,
 			);
 			productName = Passdown;
 			productReference = A10000000000000000000020 /* Passdown.app */;
@@ -229,7 +235,7 @@
 			mainGroup = A10000000000000000000002;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				A10000000000000000000070 /* XCRemoteSwiftPackageReference "supabase-swift" */,
+				993A1E8030C7996D008A7A16 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A10000000000000000000003 /* Products */;
@@ -564,21 +570,31 @@
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
-		A10000000000000000000070 /* XCRemoteSwiftPackageReference "supabase-swift" */ = {
+		993A1E8030C7996D008A7A16 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */ = {
 			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/supabase/supabase-swift";
+			repositoryURL = "https://github.com/firebase/firebase-ios-sdk";
 			requirement = {
-				kind = exactVersion;
-				version = 2.55.6;
+				kind = upToNextMajorVersion;
+				minimumVersion = 13.2.0;
 			};
 		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
-		A10000000000000000000071 /* Supabase */ = {
+		993A1E8E30C79989008A7A16 /* FirebaseAuth */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = A10000000000000000000070 /* XCRemoteSwiftPackageReference "supabase-swift" */;
-			productName = Supabase;
+			package = 993A1E8030C7996D008A7A16 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseAuth;
+		};
+		993A1E9230C79989008A7A16 /* FirebaseCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 993A1E8030C7996D008A7A16 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseCore;
+		};
+		993A1E9830C79989008A7A16 /* FirebaseFirestore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 993A1E8030C7996D008A7A16 /* XCRemoteSwiftPackageReference "firebase-ios-sdk" */;
+			productName = FirebaseFirestore;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

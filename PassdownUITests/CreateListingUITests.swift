@@ -1,15 +1,10 @@
 import XCTest
 
-/// Runs against the local Supabase stack (`supabase start && supabase db reset`).
-final class CreateListingUITests: XCTestCase {
-    override func setUpWithError() throws {
-        continueAfterFailure = false
-    }
-
+final class CreateListingUITests: DummyDataUITestCase {
     @MainActor
     func testPublishMultiOptionListing() throws {
         let title = "Mini fridge \(UUID().uuidString.prefix(4))"
-        let app = launchSignedIn(as: "jordan@northlake.edu")
+        let app = launchAtNewListing()
         fillThroughCondition(app, title: title, category: "Appliances", condition: "Good")
 
         for option in ["Sell", "Trade", "Bid"] {
@@ -40,7 +35,7 @@ final class CreateListingUITests: XCTestCase {
     @MainActor
     func testFreeOnlyHidesPrice() throws {
         let title = "Storage bins \(UUID().uuidString.prefix(4))"
-        let app = launchSignedIn(as: "chris@northlake.edu")
+        let app = launchAtNewListing()
         fillThroughCondition(app, title: title, category: "Storage", condition: "Like new")
 
         button(app, startingWith: "Sell").tap()
@@ -64,10 +59,8 @@ final class CreateListingUITests: XCTestCase {
     }
 
     @MainActor
-    private func launchSignedIn(as email: String) -> XCUIApplication {
-        let app = XCUIApplication()
-        app.launchArguments = ["-uiTestSignInAs", email, "-uiTestPhotoFixture", "-uiTestDiscardDrafts"]
-        app.launch()
+    private func launchAtNewListing() -> XCUIApplication {
+        let app = launchApp(["-uiTestPhotoFixture", "-uiTestDiscardDrafts"])
         XCTAssertTrue(app.navigationBars["Discover"].waitForExistence(timeout: 15))
         app.tabBars.buttons["Add"].tap()
         XCTAssertTrue(app.navigationBars["New listing"].waitForExistence(timeout: 5))
@@ -99,15 +92,5 @@ final class CreateListingUITests: XCTestCase {
         XCTAssertTrue(spot.waitForExistence(timeout: 10), "Pickup spots didn't load")
         XCTAssertTrue(spot.isHittable, "\(name) is off screen")
         spot.tap()
-    }
-
-    /// Rows combine their children, so their text lives in one label.
-    private func element(_ app: XCUIApplication, containing text: String) -> XCUIElement {
-        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
-    }
-
-    /// Selectable rows and option tiles read as "Title, subtitle".
-    private func button(_ app: XCUIApplication, startingWith title: String) -> XCUIElement {
-        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).firstMatch
     }
 }

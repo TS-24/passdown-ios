@@ -11,7 +11,7 @@ enum DummyBackendError: LocalizedError {
     }
 }
 
-/// An in-memory stand-in for the whole Supabase backend, used when `USE_DUMMY_DATA = YES`.
+/// An in-memory stand-in for the whole backend, used when `USE_DUMMY_DATA = YES`.
 /// Every service shares this one actor, so what one screen changes the others see.
 /// Each service lives in its own `DummyBackend+<Service>.swift` extension.
 actor DummyBackend {

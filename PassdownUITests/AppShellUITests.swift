@@ -1,15 +1,9 @@
 import XCTest
 
-final class AppShellUITests: XCTestCase {
-    override func setUpWithError() throws {
-        continueAfterFailure = false
-    }
-
+final class AppShellUITests: DummyDataUITestCase {
     @MainActor
     func testAllTabsReachable() throws {
-        let app = XCUIApplication()
-        app.launchArguments = ["-uiTestSignInAs", "ava@northlake.edu"]
-        app.launch()
+        let app = launchApp()
         XCTAssertTrue(app.navigationBars["Discover"].waitForExistence(timeout: 15))
 
         for title in ["Profile", "Discover"] {

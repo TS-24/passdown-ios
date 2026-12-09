@@ -1,7 +1,8 @@
+import FirebaseCore
 import Foundation
 import OSLog
 
-/// The services the running app talks to: Supabase, or in-memory dummy data for trying the UI
+/// The services the running app talks to: Firebase, or in-memory dummy data for trying the UI
 /// without a backend (`USE_DUMMY_DATA = YES` in Config/Debug.xcconfig).
 struct AppServices: Sendable {
     let auth: any AuthServiceProtocol
@@ -24,18 +25,19 @@ struct AppServices: Sendable {
             infoValue: Bundle.main.object(forInfoDictionaryKey: "UseDummyData") as? String,
             launchArguments: ProcessInfo.processInfo.arguments
         )
-        guard useDummyData else { return live() }
-        Logger.app.notice("Using dummy data; Supabase is not contacted")
+        guard useDummyData else {
+            // Only live mode needs GoogleService-Info.plist, so dummy mode and tests run without it.
+            FirebaseApp.configure()
+            return live()
+        }
+        Logger.app.notice("Using dummy data; Firebase is not contacted")
         return dummy()
     }()
 
     static let forceDummyDataArgument = "-dummyData"
 
-    /// UI tests drive the real local stack (Mailpit codes, seeded users) unless they ask for dummy data.
     static func usesDummyData(infoValue: String?, launchArguments: [String]) -> Bool {
-        if launchArguments.contains(forceDummyDataArgument) { return true }
-        guard !launchArguments.contains(where: { $0.hasPrefix("-uiTest") }) else { return false }
-        return infoValue == "YES"
+        launchArguments.contains(forceDummyDataArgument) || infoValue == "YES"
     }
 
     static func dummy() -> AppServices {
@@ -60,10 +62,10 @@ struct AppServices: Sendable {
     static func live() -> AppServices {
         let notBuilt = BackendNotBuiltService()
         return AppServices(
-            auth: AuthService(),
-            profile: ProfileService(),
-            listing: ListingService(),
-            campus: CampusService(),
+            auth: notBuilt,
+            profile: notBuilt,
+            listing: notBuilt,
+            campus: notBuilt,
             feed: notBuilt,
             publicProfiles: notBuilt,
             offers: notBuilt,

@@ -1,6 +1,6 @@
 import XCTest
 
-/// Base for UI tests that run on in-memory dummy data, so they need no Supabase stack.
+/// Base for UI tests, which all run on in-memory dummy data and need no backend.
 /// Each launch starts from the same seeded story, signed in as Jordan.
 class DummyDataUITestCase: XCTestCase {
     override func setUpWithError() throws {

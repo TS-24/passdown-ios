@@ -9,12 +9,23 @@ struct AppServicesTests {
         (infoValue: nil, launchArguments: [], expected: false),
         (infoValue: "", launchArguments: [], expected: false),
         (infoValue: "NO", launchArguments: [], expected: false),
-        (infoValue: "YES", launchArguments: ["-uiTestSignedOut"], expected: false),
+        (infoValue: "YES", launchArguments: ["-uiTestSignedOut"], expected: true),
+        (infoValue: "NO", launchArguments: ["-uiTestSignedOut"], expected: false),
         (infoValue: "NO", launchArguments: ["-dummyData"], expected: true),
         (infoValue: "YES", launchArguments: ["-dummyData", "-uiTestDiscardDrafts"], expected: true),
     ])
-    func usesDummyDataOnlyWhenEnabledOutsideUITests(infoValue: String?, launchArguments: [String], expected: Bool) {
+    func usesDummyDataWhenEnabledOrForced(infoValue: String?, launchArguments: [String], expected: Bool) {
         #expect(AppServices.usesDummyData(infoValue: infoValue, launchArguments: launchArguments) == expected)
+    }
+
+    @Test func liveServicesReportNotConnectedUntilTheBackendExists() async {
+        let services = AppServices.live()
+
+        #expect(await services.auth.currentSession() == nil)
+        await #expect(throws: BackendError.notBuiltYet) { try await services.auth.sendEmailCode(to: "ava@northlake.edu") }
+        await #expect(throws: BackendError.notBuiltYet) { try await services.profile.currentProfile() }
+        await #expect(throws: BackendError.notBuiltYet) { try await services.listing.myListings() }
+        await #expect(throws: BackendError.notBuiltYet) { try await services.campus.currentCampus() }
     }
 
     @Test func dummySessionStartsSignedIn() async {
