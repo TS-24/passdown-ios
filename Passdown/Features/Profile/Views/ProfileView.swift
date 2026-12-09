@@ -31,7 +31,9 @@ struct ProfileView: View {
                         .listRowInsets(EdgeInsets())
                 }
                 if !viewModel.needsResponse.isEmpty {
-                    NeedsResponseSection(viewModel: viewModel, animation: cardAnimation)
+                    NeedsResponseSection(viewModel: viewModel, animation: cardAnimation) { offer in
+                        path.append(ReceivedOfferRoute(offer: offer))
+                    }
                         .transition(cardTransition)
                 }
                 Section {
@@ -122,9 +124,11 @@ struct ProfileView: View {
 extension ProfileView {
     /// Long enough to cover the Back slide from the Review screen.
     private static let returnSettleDelay: Duration = .milliseconds(450)
-    /// Slow enough to watch an offer leave the card.
-    private static let cardAnimationSeconds: Double = 0.7
+    /// Long enough to watch an offer leave and the rows below close up, short enough not to drag
+    /// when answering several in a row (most interface motion sits between 0.25 and 0.5 seconds).
+    private static let cardAnimationSeconds: Double = 0.4
 
+    /// Eases out without bouncing; Reduce Motion gets a plain fade over the same time.
     private var cardAnimation: Animation {
         reduceMotion ? .easeInOut(duration: Self.cardAnimationSeconds) : .smooth(duration: Self.cardAnimationSeconds)
     }
@@ -212,41 +216,51 @@ private struct ProfileSummary: View {
 /// The offers waiting on me, right under my stats: tap one to review it, or swipe it left to decline.
 private struct NeedsResponseSection: View {
     @ObservedObject var viewModel: ProfileViewModel
-    /// Profile's card animation, so opening the card moves at the same pace as an offer leaving it.
+    /// Profile's card animation, so offers leaving, rows closing up, and "Show more" all move at one pace.
     let animation: Animation
+    /// Opens one offer's Review screen.
+    let onOpen: (OfferSummary) -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// What the card is showing; follows the ViewModel inside `animation`, so rows leave and close up visibly.
+    @State private var shownOffers: [ActivityItem] = []
 
     var body: some View {
         Section {
-            ForEach(viewModel.visibleNeedsResponse) { item in
-                if case .receivedOffer(let offer) = item.destination {
-                    NavigationLink(value: ReceivedOfferRoute(offer: offer)) {
-                        NeedsResponseRow(item: item)
+            // One List row that draws its own offer rows: a List animates its rows quickly and ignores
+            // `animation`, so an offer leaving would snap away instead of sliding out while the rest close up.
+            VStack(spacing: 0) {
+                ForEach(shownOffers) { item in
+                    if case .receivedOffer(let offer) = item.destination {
+                        OfferCardRow(
+                            item: item,
+                            showsDivider: item.id != shownOffers.first?.id,
+                            onOpen: { onOpen(offer) },
+                            onDecline: { Task { await viewModel.decline(item) } }
+                        )
+                        .transition(rowTransition)
                     }
-                    // A full swipe doesn't decline by itself, so a stray swipe can't turn an offer down.
-                    .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                        Button(role: .destructive) {
-                            Task { await viewModel.decline(item) }
-                        } label: {
-                            Label("Decline", systemImage: "xmark")
-                        }
+                }
+                if viewModel.needsResponseCount > ProfileViewModel.previewLimit {
+                    Divider()
+                    ShowMoreButton(hiddenCount: viewModel.hiddenNeedsResponseCount) {
+                        withAnimation(animation) { viewModel.toggleShowsAllNeedsResponse() }
                     }
-                    .transition(reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
+                }
+                if viewModel.declineFailed {
+                    NoticeCard(kind: .warning, message: "Couldn't decline that offer. Try again, or open it to review.")
+                        .padding(Spacing.sm)
                 }
             }
-            if viewModel.needsResponseCount > ProfileViewModel.previewLimit {
-                ShowMoreButton(hiddenCount: viewModel.hiddenNeedsResponseCount) {
-                    withAnimation(animation) { viewModel.toggleShowsAllNeedsResponse() }
-                }
+            .onChange(of: viewModel.visibleNeedsResponse, initial: true) { _, offers in
+                withAnimation(animation) { shownOffers = offers }
             }
-            if viewModel.declineFailed {
-                NoticeCard(kind: .warning, message: "Couldn't decline that offer. Try again, or open it to review.")
-            }
+            .listRowInsets(EdgeInsets())
         } header: {
             HStack(spacing: Spacing.xs) {
                 Text("Needs your response")
                 Text(viewModel.needsResponseCount, format: .number)
-                    .contentTransition(.numericText())
+                    .contentTransition(.numericText(countsDown: true))
+                    .animation(animation, value: viewModel.needsResponseCount)
                     .foregroundStyle(Color.deadline)
             }
             .font(.passdownHeadline)
@@ -254,6 +268,42 @@ private struct NeedsResponseSection: View {
             .textCase(nil)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
+        }
+    }
+
+    /// A declined offer slides out to the left, the way it was swiped; "Show more" offers drop in from above.
+    private var rowTransition: AnyTransition {
+        guard !reduceMotion else { return .opacity }
+        return .asymmetric(
+            insertion: .move(edge: .top).combined(with: .opacity),
+            removal: .move(edge: .leading).combined(with: .opacity)
+        )
+    }
+}
+
+/// One offer on the card: a divider above all but the first, opening the Review screen on tap.
+private struct OfferCardRow: View {
+    let item: ActivityItem
+    let showsDivider: Bool
+    let onOpen: () -> Void
+    let onDecline: () -> Void
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if showsDivider {
+                Divider().padding(.leading, Spacing.md)
+            }
+            SwipeToDeclineRow(onDecline: onDecline) {
+                // Not a NavigationLink (in one shared List row, every link fires on any tap) and not a Button
+                // (a Button still fires when a sideways swipe ends inside it). A tap gesture gives up once the
+                // finger moves, so swiping and tapping stay apart; the traits keep it a button for VoiceOver.
+                NeedsResponseRow(item: item)
+                    .padding(.horizontal, Spacing.md)
+                    .padding(.vertical, Spacing.xs)
+                    .onTapGesture(perform: onOpen)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction(.default, onOpen)
+            }
         }
     }
 }
@@ -279,6 +329,8 @@ private struct ShowMoreButton: View {
             .foregroundStyle(Color.brand)
             .frame(maxWidth: .infinity, minHeight: Size.minTapTarget)
         }
+        // Several buttons share this one List row; borderless keeps each tap to its own button.
+        .buttonStyle(.borderless)
     }
 }
 
@@ -298,14 +350,20 @@ private struct NeedsResponseRow: View {
                 Text(verbatim: item.title)
                     .font(.passdownSubheadlineEmphasized)
                     .foregroundStyle(Color.ink)
-                    .lineLimit(1)
                 Text(verbatim: item.detail)
                     .font(.passdownFootnote)
                     .foregroundStyle(Color.muted)
-                    .lineLimit(2)
             }
+            // The text takes all the width the row has; long offers wrap rather than end in "…".
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            Image(systemName: "chevron.right")
+                .font(.passdownFootnote)
+                .foregroundStyle(Color.muted)
+                .accessibilityHidden(true)
         }
         .frame(minHeight: Size.minTapTarget)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityHint(Text("Opens the offer to accept or decline"))
     }
