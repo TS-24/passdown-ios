@@ -21,14 +21,14 @@ struct AppServicesTests {
     }
 
     /// Building the services makes no network calls, so this needs no emulator.
-    @Test func liveUsesFirebaseForSignInProfilesListingsAndCampuses() async {
+    @Test func liveUsesFirebaseForSignInProfilesListingsCampusesAndFeed() async {
         let services = AppServices.live(firebase: .emulators(appName: "app-services-tests"))
 
         #expect(services.auth is FirebaseAuthService)
         #expect(services.profile is FirebaseProfileService)
         #expect(services.listing is FirebaseListingService)
         #expect(services.campus is FirebaseCampusService)
-        await #expect(throws: BackendError.notBuiltYet) { try await services.feed.feed(FeedRequest()) }
+        #expect(services.feed is FirebaseFeedService)
         await #expect(throws: BackendError.notBuiltYet) { try await services.offers.sentOffers() }
     }
 

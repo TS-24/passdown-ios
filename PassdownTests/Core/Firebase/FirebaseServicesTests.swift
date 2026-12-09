@@ -9,6 +9,7 @@ import Testing
 struct FirebaseServicesTests {
     private let backend = FirebaseBackend.emulators(appName: "services-tests")
     private let password = "correct horse"
+    private let jpeg = Data((0..<4_096).map { UInt8($0 % 251) })
 
     private func newCampusEmail() -> String {
         "student-\(UUID().uuidString.prefix(8).lowercased())@\(DummySeed.campusDomain)"
@@ -21,6 +22,24 @@ struct FirebaseServicesTests {
         try await AuthEmulator.tapVerificationLink(sentTo: email)
         _ = try await backend.auth.checkEmailVerification()
         return email
+    }
+
+    /// A new student with a finished profile, signed in.
+    private func signUpStudent(firstName: String) async throws -> Profile {
+        _ = try await signUpConfirmedStudent()
+        return try await backend.profile.completeProfile(firstName: firstName, lastInitial: "L", classYear: nil)
+    }
+
+    private func makeDraft(title: String, category: ListingCategory = .appliances) -> ListingDraft {
+        var draft = ListingDraft()
+        draft.title = title
+        draft.description = "Cold."
+        draft.category = category
+        draft.condition = .good
+        draft.options = [.free]
+        draft.availableUntil = .now.addingTimeInterval(3 * 86_400)
+        draft.pickupAreaID = PreviewData.northCampus.id
+        return draft
     }
 
     @Test func nonCampusEmailIsRejectedBeforeAnAccountExists() async throws {
@@ -77,19 +96,11 @@ struct FirebaseServicesTests {
     }
 
     @Test func listingWithAPhotoIsCreatedListedAndEdited() async throws {
-        _ = try await signUpConfirmedStudent()
-        let owner = try await backend.profile.completeProfile(firstName: "Ava", lastInitial: "L", classYear: nil)
-        let jpeg = Data((0..<4_096).map { UInt8($0 % 251) })
-        var draft = ListingDraft()
-        draft.title = "Mini fridge"
-        draft.description = "Cold."
-        draft.category = .appliances
-        draft.condition = .good
+        let owner = try await signUpStudent(firstName: "Ava")
+        var draft = makeDraft(title: "Mini fridge")
         draft.options = [.sell, .bid]
         draft.priceDollars = 30
-        draft.availableUntil = .now.addingTimeInterval(3 * 86_400)
         draft.bidDeadline = .now.addingTimeInterval(2 * 86_400)
-        draft.pickupAreaID = PreviewData.northCampus.id
         let photoPath = try await backend.listing.uploadPhoto(jpeg, listingID: draft.listingID)
         draft.uploadedPhotoPath = photoPath
 
@@ -120,5 +131,45 @@ struct FirebaseServicesTests {
         let photoFile = try #require(try await backend.listing.photoURLs(for: [photoPath])[photoPath])
         #expect(photoFile.isFileURL)
         #expect(try Data(contentsOf: photoFile) == jpeg)
+    }
+
+    @Test func classmatesListingShowsInTheirFeed() async throws {
+        let seller = try await signUpStudent(firstName: "Ava")
+        var draft = makeDraft(title: "Desk lamp", category: .decor)
+        draft.uploadedPhotoPath = try await backend.listing.uploadPhoto(jpeg, listingID: draft.listingID)
+        _ = try await backend.listing.createListing(draft)
+        _ = try await signUpStudent(firstName: "Ben")
+        let feed = AppServices.live(firebase: backend).feed
+
+        let page = try await feed.feed(FeedRequest(limit: 50))
+
+        let item = try #require(page.items.first { $0.id == draft.listingID })
+        #expect(item.seller.id == seller.id)
+        #expect(item.seller.displayName == "Ava L.")
+        #expect(try Data(contentsOf: #require(item.coverPhotoURL)) == jpeg)
+        #expect(try await feed.listing(id: draft.listingID) == item)
+    }
+
+    @Test func feedPagesNewestFirstAndFiltersOnDevice() async throws {
+        _ = try await signUpStudent(firstName: "Ava")
+        let tag = "tag\(UUID().uuidString.prefix(8))"
+        var postedIDs: [UUID] = []
+        for (title, category) in [("Lamp", ListingCategory.decor), ("Futon", .furniture), ("Kettle", .appliances)] {
+            let draft = makeDraft(title: "\(title) \(tag)", category: category)
+            _ = try await backend.listing.createListing(draft)
+            postedIDs.append(draft.listingID)
+        }
+        _ = try await signUpStudent(firstName: "Ben")
+        let feed = AppServices.live(firebase: backend).feed
+
+        let firstPage = try await feed.feed(FeedRequest(query: tag, limit: 2))
+        let firstPageEnd = try #require(firstPage.nextCursor)
+        let secondPage = try await feed.feed(FeedRequest(query: tag, cursor: firstPageEnd, limit: 2))
+        let furniture = try await feed.feed(FeedRequest(filters: FeedFilters(category: .furniture), query: tag))
+
+        #expect(firstPage.items.map(\.id) == [postedIDs[2], postedIDs[1]])
+        #expect(secondPage.items.map(\.id) == [postedIDs[0]])
+        #expect(secondPage.nextCursor == nil)
+        #expect(furniture.items.map(\.id) == [postedIDs[1]])
     }
 }

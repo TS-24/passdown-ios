@@ -41,6 +41,14 @@ struct FeedRequest: Equatable, Sendable {
     var query = ""
     var cursor: FeedCursor?
     var limit = pageSize
+
+    /// The filters, and every search word appearing in the title, description, or category name.
+    func matches(_ listing: Listing) -> Bool {
+        guard filters.matches(listing) else { return false }
+        let words = query.split(whereSeparator: \.isWhitespace).map(String.init)
+        let haystack = [listing.title, listing.description, String(localized: listing.category.displayName)]
+        return words.allSatisfy { word in haystack.contains { $0.localizedStandardContains(word) } }
+    }
 }
 
 struct FeedPage: Sendable {
