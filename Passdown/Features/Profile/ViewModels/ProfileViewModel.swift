@@ -61,14 +61,23 @@ final class ProfileViewModel: ObservableObject {
     func load() async {
         didFail = false
         do {
-            async let stats = profileService.publicProfile(userID: user.id)
-            async let unrated = safetyService.unratedExchanges()
-            (profile, exchangesToRate) = try await (stats, unrated)
+            profile = try await profileService.publicProfile(userID: user.id)
         } catch {
             Logger.network.error("Loading my profile failed: \(error.localizedDescription, privacy: .private)")
             didFail = true
         }
+        await loadExchangesToRate()
         await loadNeedsResponse()
+    }
+
+    /// Kept apart from the stats, which live mode has before it has ratings.
+    private func loadExchangesToRate() async {
+        do {
+            exchangesToRate = try await safetyService.unratedExchanges()
+        } catch {
+            Logger.network.error("Loading exchanges to rate failed: \(error.localizedDescription, privacy: .private)")
+            exchangesToRate = []
+        }
     }
 
     /// Kept apart from the stats so missing offers never hide the profile.

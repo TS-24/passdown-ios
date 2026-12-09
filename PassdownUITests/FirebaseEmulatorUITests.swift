@@ -41,6 +41,9 @@ final class FirebaseEmulatorUITests: DummyDataUITestCase {
         snapshot("emulator-my-listings")
 
         app.showProfile()
+        XCTAssertTrue(element(app, containing: "passed down").waitForExistence(timeout: 10), "Profile's stats didn't load")
+        XCTAssertFalse(element(app, containing: "Couldn't load your stats").exists)
+        snapshot("emulator-profile")
         app.scrollTo(app.buttons["Sign out"]).tap()
         app.enterSchoolEmail(email, password: password)
         XCTAssertTrue(app.staticTexts["You're campus verified"].waitForExistence(timeout: 15), "Signing back in skips the inbox and profile steps")

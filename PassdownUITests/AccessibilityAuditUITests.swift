@@ -40,6 +40,8 @@ final class AccessibilityAuditUITests: DummyDataUITestCase {
             if issue.auditType == .contrast, issue.element == nil { return true }
             // Feed cards scroll under the translucent tab bar; text behind the glass isn't what people read.
             if issue.auditType == .contrast, let element = issue.element, element.frame.maxY > tabBarTop { return true }
+            // Likewise text half under the bar reads as clipped (Profile's "Show 2 more"), though it's whole behind the glass.
+            if issue.auditType == .textClipped, let element = issue.element, element.frame.maxY > tabBarTop { return true }
             // WCAG 1.4.3 exempts inactive controls, like Continue before a step is complete.
             if issue.auditType == .contrast, issue.element?.isEnabled == false { return true }
             XCTContext.runActivity(named: "\(screen): \(issue.auditType) – \(issue.compactDescription) – \(issue.element?.description ?? "no element") – id=\(issue.element?.identifier ?? "none") – frame=\(issue.element?.frame ?? .zero) tabBarTop=\(tabBarTop)") { _ in }

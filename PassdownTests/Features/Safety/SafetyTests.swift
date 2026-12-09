@@ -187,4 +187,16 @@ struct ProfileViewModelTests {
         let exchange = try #require(viewModel.exchangesToRate.first)
         #expect(viewModel.ratee(for: exchange).firstName == "Noah")
     }
+
+    /// Live mode has profiles before it has ratings, so the stats can't wait on exchanges to rate.
+    @Test func statsLoadWhenExchangesToRateFail() async {
+        let backend = DummyBackend()
+        let viewModel = ProfileViewModel(user: UserSummary(PreviewData.jordan), profileService: backend, safetyService: BackendNotBuiltService(), savedSearchService: backend, offerService: backend)
+
+        await viewModel.load()
+
+        #expect(viewModel.profile?.rating == 5)
+        #expect(viewModel.exchangesToRate.isEmpty)
+        #expect(viewModel.didFail == false)
+    }
 }
