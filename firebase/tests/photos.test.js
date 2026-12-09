@@ -13,7 +13,9 @@ beforeEach(async () => { await seed(testEnv); });
 const jordan = () => signedIn(testEnv, ids.jordan, 'jordan@northlake.edu');
 const marcus = () => signedIn(testEnv, ids.marcus, 'marcus@northlake.edu');
 const sky = () => signedIn(testEnv, ids.sky, 'sky@southport.edu');
-const uploadAsJordan = (fields) => setDoc(doc(jordan(), 'photos', 'photo-new'), photo(fields));
+// Each attempt gets its own ID: a second write to the same ID would be an update, not a create.
+let photoCount = 0;
+const uploadAsJordan = (fields) => setDoc(doc(jordan(), 'photos', `photo-new-${++photoCount}`), photo(fields));
 
 describe('uploading a photo', () => {
   test('the owner uploads a photo before the listing exists', async () => {
@@ -46,9 +48,10 @@ describe('reading photos', () => {
     await assertFails(getDoc(doc(sky(), 'photos', ids.fridgePhoto)));
   });
 
-  test('only the owner sees photos of listings that are no longer active', async () => {
-    await assertFails(getDoc(doc(marcus(), 'photos', ids.deskPhoto)));
-    await assertSucceeds(getDoc(doc(jordan(), 'photos', ids.deskPhoto)));
+  test('photos follow their listing: reserved ones stay visible, withdrawn ones only to the owner', async () => {
+    await assertSucceeds(getDoc(doc(marcus(), 'photos', ids.deskPhoto)));
+    await assertFails(getDoc(doc(marcus(), 'photos', ids.bikePhoto)));
+    await assertSucceeds(getDoc(doc(jordan(), 'photos', ids.bikePhoto)));
   });
 
   test('only the owner sees a photo whose listing is not published yet', async () => {

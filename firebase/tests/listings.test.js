@@ -73,12 +73,16 @@ describe('creating a listing', () => {
     await assertFails(createAsJordan({ featured: true }));
   });
 
+  test('a new listing has no accepted offer', async () => {
+    await assertFails(createAsJordan({ accepted_offer_id: ids.marcusBid }));
+  });
+
   test('a listing carries at most one photo', async () => {
     await assertSucceeds(createAsJordan({ listing_photos: [{ storage_path: `photos/${ids.draftPhoto}`, position: 0 }] }));
-    await assertFails(createAsJordan({ listing_photos: [
+    await assertFails(setDoc(doc(jordan(), 'listings', 'listing-new-2'), listing({ id: 'listing-new-2', listing_photos: [
       { storage_path: `photos/${ids.draftPhoto}`, position: 0 },
       { storage_path: `photos/${ids.fridgePhoto}`, position: 1 },
-    ] }));
+    ] })));
   });
 });
 
@@ -91,9 +95,15 @@ describe('reading listings', () => {
     await assertFails(getDoc(doc(sky(), 'listings', ids.fridge)));
   });
 
-  test('only the owner reads a listing that is no longer active', async () => {
-    await assertFails(getDoc(doc(marcus(), 'listings', ids.desk)));
-    await assertSucceeds(getDoc(doc(jordan(), 'listings', ids.desk)));
+  // Bidders still see a listing once it's reserved, and profiles count what was passed down.
+  test('students read reserved listings on their campus, but only the owner reads a withdrawn one', async () => {
+    await assertSucceeds(getDoc(doc(marcus(), 'listings', ids.desk)));
+    await assertFails(getDoc(doc(marcus(), 'listings', ids.bike)));
+    await assertSucceeds(getDoc(doc(jordan(), 'listings', ids.bike)));
+  });
+
+  test('students list their campus\'s active listings', async () => {
+    await assertSucceeds(getDocs(query(collection(marcus(), 'listings'), where('campus_id', '==', ids.northlake), where('status', '==', 'active'))));
   });
 });
 

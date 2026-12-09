@@ -12,6 +12,13 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.campus_id;
     }
 
+    // Rules can't filter a query, so lists drop blocked people on device. Reading one of their
+    // documents by ID, and writing to them, is denied here.
+    function blockedBetween(a, b) {
+      return exists(/databases/$(database)/documents/blocks/$(a + '_' + b))
+        || exists(/databases/$(database)/documents/blocks/$(b + '_' + a));
+    }
+
     // A verified address on one of the campus's domains, or one subdomain below it
     // (mail.northlake.edu counts as northlake.edu).
     function verifiedEmailBelongsTo(campusID) {
@@ -38,7 +45,7 @@ service cloud.firestore {
       let bidDeadline = data.get('bid_deadline', null);
       return data.keys().hasOnly(['id', 'owner_id', 'campus_id', 'title', 'description', 'category',
           'condition', 'options', 'price_dollars', 'bid_deadline', 'available_until', 'pickup_area_id',
-          'visibility', 'status', 'created_at', 'trade_interests', 'listing_photos'])
+          'visibility', 'status', 'created_at', 'trade_interests', 'listing_photos', 'accepted_offer_id'])
         && data.title is string
         && data.title.trim().size() >= 1
         && data.title.trim().size() <= 80
@@ -69,12 +76,16 @@ service cloud.firestore {
         || request.resource.data[field] > request.time;
     }
 
-    // Campuses and pickup spots are written by firebase/seed.js. Sign-up checks the email's domain
-    // before an account exists, so campuses are public; pickup spots are not.
+    // Campuses, pickup spots, and meetup spots are written by firebase/seed.js. Sign-up checks the
+    // email's domain before an account exists, so campuses are public; the spots are not.
     match /campuses/{campusID} {
       allow read: if true;
 
       match /areas/{areaID} {
+        allow read: if signedIn() && myCampusID() == campusID;
+      }
+
+      match /meetup_spots/{spotID} {
         allow read: if signedIn() && myCampusID() == campusID;
       }
     }
@@ -102,13 +113,51 @@ service cloud.firestore {
         && validDisplayFields(request.resource.data);
     }
 
+    // Reserved and passed-down listings stay visible so bidders can follow them and profiles can
+    // count them; withdrawn ones are the owner's alone.
     function listingIsVisible(listing) {
       return listing.owner_id == request.auth.uid
-        || (listing.campus_id == myCampusID() && listing.status == 'active');
+        || (listing.campus_id == myCampusID() && listing.status in ['active', 'reserved', 'passed_down']);
+    }
+
+    function listingAfter(listingID) {
+      return getAfter(/databases/$(database)/documents/listings/$(listingID)).data;
+    }
+
+    // Accepting an offer reserves the listing and the bidder's offered items in the same batch,
+    // so the seller writes the bidder's items too.
+    function reservedByAcceptingOffer(listingID, listing, offerID) {
+      let offer = getAfter(/databases/$(database)/documents/offers/$(offerID)).data;
+      return offer.status == 'accepted'
+        && offer.seller_id == request.auth.uid
+        && ((offer.listing_id == listingID && listing.owner_id == request.auth.uid)
+          || (listingID in offer.item_ids && listing.owner_id == offer.bidder_id));
+    }
+
+    function passedDown(listingID) {
+      return listingAfter(listingID).status == 'passed_down';
+    }
+
+    // Rules have no loops, so offers are capped at three items and each is checked by position.
+    function itemsPassedDown(itemIDs) {
+      return (itemIDs.size() < 1 || passedDown(itemIDs[0]))
+        && (itemIDs.size() < 2 || passedDown(itemIDs[1]))
+        && (itemIDs.size() < 3 || passedDown(itemIDs[2]));
+    }
+
+    // Passed Down closes the listing and the items traded for it together, all by the seller.
+    function passingDownTogether(listingID, listing) {
+      let offer = get(/databases/$(database)/documents/offers/$(listing.accepted_offer_id)).data;
+      return offer.seller_id == request.auth.uid
+        && ((offer.listing_id == listingID && itemsPassedDown(offer.item_ids))
+          || (listingID in offer.item_ids && passedDown(offer.listing_id)));
     }
 
     match /listings/{listingID} {
-      allow read: if signedIn() && listingIsVisible(resource.data);
+      allow get: if signedIn()
+        && listingIsVisible(resource.data)
+        && !blockedBetween(resource.data.owner_id, request.auth.uid);
+      allow list: if signedIn() && listingIsVisible(resource.data);
 
       // Community visibility stays off until community access ships.
       allow create: if signedIn()
@@ -119,11 +168,11 @@ service cloud.firestore {
         && request.resource.data.visibility == 'campus_only'
         && request.resource.data.created_at == request.time
         && request.resource.data.available_until > request.time
+        && !('accepted_offer_id' in request.resource.data)
         && (request.resource.data.get('bid_deadline', null) == null
           || request.resource.data.bid_deadline > request.time)
         && validListing(request.resource.data);
 
-      // Status changes (reserved, passed down, withdrawn) come with the offer flow's backend.
       allow update: if signedIn()
         && resource.data.owner_id == request.auth.uid
         && resource.data.status == 'active'
@@ -133,6 +182,24 @@ service cloud.firestore {
         && changedDeadlineIsAhead('available_until')
         && changedDeadlineIsAhead('bid_deadline')
         && validListing(request.resource.data);
+
+      allow update: if signedIn()
+        && resource.data.status == 'active'
+        && request.resource.data.status == 'reserved'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'accepted_offer_id'])
+        && reservedByAcceptingOffer(listingID, resource.data, request.resource.data.accepted_offer_id);
+
+      allow update: if signedIn()
+        && resource.data.owner_id == request.auth.uid
+        && resource.data.status == 'active'
+        && request.resource.data.status == 'withdrawn'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+
+      allow update: if signedIn()
+        && resource.data.status == 'reserved'
+        && request.resource.data.status == 'passed_down'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && passingDownTogether(listingID, resource.data);
     }
 
     // JPEG bytes, because Cloud Storage needs the paid plan. A photo is uploaded before its listing
@@ -149,6 +216,268 @@ service cloud.firestore {
         && request.resource.data.data is bytes
         && request.resource.data.data.size() <= 1000000
         && request.resource.data.created_at == request.time;
+    }
+
+    function ownActiveItem(itemID) {
+      let item = get(/databases/$(database)/documents/listings/$(itemID)).data;
+      return item.owner_id == request.auth.uid
+        && item.status == 'active'
+        && item.available_until > request.time;
+    }
+
+    function ownActiveItems(itemIDs) {
+      return itemIDs.size() <= 3
+        && itemIDs.toSet().size() == itemIDs.size()
+        && (itemIDs.size() < 1 || ownActiveItem(itemIDs[0]))
+        && (itemIDs.size() < 2 || ownActiveItem(itemIDs[1]))
+        && (itemIDs.size() < 3 || ownActiveItem(itemIDs[2]));
+    }
+
+    // Mirrors the client's OfferRules: a claim needs Free, a buy pays the asking price, items need
+    // Trade or an open Bid, and cash alone needs an open Bid.
+    function offerFitsListing(offer, listing) {
+      let hasItems = offer.item_ids.size() > 0;
+      let bidOpen = 'bid' in listing.options
+        && (listing.get('bid_deadline', null) == null || listing.bid_deadline > request.time);
+      return (offer.kind == 'claim' && 'free' in listing.options && !hasItems && offer.cash_dollars == 0)
+        || (offer.kind == 'buy' && 'sell' in listing.options && !hasItems
+          && offer.cash_dollars == listing.price_dollars)
+        || (offer.kind == 'offer' && (hasItems || offer.cash_dollars > 0)
+          && (hasItems ? ('trade' in listing.options || bidOpen) : bidOpen));
+    }
+
+    function validNewOffer(offerID, offer) {
+      let listing = get(/databases/$(database)/documents/listings/$(offer.listing_id)).data;
+      return offer.keys().hasOnly(['id', 'listing_id', 'seller_id', 'bidder_id', 'campus_id', 'kind',
+          'cash_dollars', 'item_ids', 'note', 'status', 'created_at'])
+        && offer.get('id', offerID) == offerID
+        && offer.bidder_id == request.auth.uid
+        && offer.seller_id == listing.owner_id
+        && offer.seller_id != request.auth.uid
+        && offer.campus_id == listing.campus_id
+        && listing.campus_id == myCampusID()
+        && listing.status == 'active'
+        && listing.available_until > request.time
+        && offer.status == 'pending'
+        && offer.created_at == request.time
+        && offer.cash_dollars is int
+        && offer.cash_dollars >= 0
+        && offer.cash_dollars <= 10000
+        && offer.note is string
+        && offer.note.size() <= 280
+        && offer.item_ids is list
+        && offerFitsListing(offer, listing)
+        && ownActiveItems(offer.item_ids)
+        && !blockedBetween(offer.seller_id, request.auth.uid);
+    }
+
+    function reservedFor(listingID, offerID) {
+      let listing = listingAfter(listingID);
+      return listing.status == 'reserved' && listing.get('accepted_offer_id', null) == offerID;
+    }
+
+    function itemsReservedFor(itemIDs, offerID) {
+      return (itemIDs.size() < 1 || reservedFor(itemIDs[0], offerID))
+        && (itemIDs.size() < 2 || reservedFor(itemIDs[1], offerID))
+        && (itemIDs.size() < 3 || reservedFor(itemIDs[2], offerID));
+    }
+
+    // Accepting is one batch: this offer, its listing and items reserved, and its chat opened.
+    // The seller closes the other pending offers in the same batch; offers that used a now-reserved
+    // item stay pending and can't be accepted, since accepting needs every item active.
+    function acceptedTogether(offerID, offer) {
+      return reservedFor(offer.listing_id, offerID)
+        && itemsReservedFor(offer.item_ids, offerID)
+        && existsAfter(/databases/$(database)/documents/chats/$(offerID));
+    }
+
+    // Seller and bidder only. Queries must filter on seller_id or bidder_id to match.
+    function isOfferParty(offer) {
+      return offer.bidder_id == request.auth.uid || offer.seller_id == request.auth.uid;
+    }
+
+    match /offers/{offerID} {
+      allow get: if signedIn()
+        && isOfferParty(resource.data)
+        && !blockedBetween(resource.data.seller_id, resource.data.bidder_id);
+      allow list: if signedIn() && isOfferParty(resource.data);
+
+      // One pending offer per bidder per listing is left to the app: rules can't query.
+      allow create: if signedIn() && validNewOffer(offerID, request.resource.data);
+
+      allow update: if signedIn()
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && ((resource.data.seller_id == request.auth.uid
+            && (request.resource.data.status in ['declined', 'closed']
+              || (request.resource.data.status == 'accepted' && acceptedTogether(offerID, resource.data))))
+          || (resource.data.bidder_id == request.auth.uid && request.resource.data.status == 'withdrawn'));
+    }
+
+    function chatData(chatID) {
+      return get(/databases/$(database)/documents/chats/$(chatID)).data;
+    }
+
+    // The seller is listed first and the bidder second.
+    function canReadChat(chat) {
+      return request.auth.uid in chat.participant_ids
+        && !blockedBetween(chat.participant_ids[0], chat.participant_ids[1]);
+    }
+
+    function canTalkIn(chat) {
+      return canReadChat(chat)
+        && (chat.get('read_only_after', null) == null || request.time < chat.read_only_after);
+    }
+
+    // A chat shares its offer's ID and opens when the seller accepts.
+    function validNewChat(chatID, chat) {
+      let offer = getAfter(/databases/$(database)/documents/offers/$(chatID)).data;
+      return chat.keys().hasOnly(['id', 'offer_id', 'listing_id', 'participant_ids', 'read_only_after',
+          'last_message', 'updated_at'])
+        && chat.get('id', chatID) == chatID
+        && chat.offer_id == chatID
+        && offer.status == 'accepted'
+        && offer.seller_id == request.auth.uid
+        && chat.listing_id == offer.listing_id
+        && chat.participant_ids == [offer.seller_id, offer.bidder_id]
+        && chat.get('read_only_after', null) == null
+        && chat.get('last_message', null) == null
+        && chat.updated_at == request.time;
+    }
+
+    function validLastMessage(preview) {
+      return preview.keys().hasOnly(['sender_id', 'body', 'created_at'])
+        && preview.sender_id == request.auth.uid
+        && preview.body is string
+        && preview.body.size() <= 2000
+        && preview.created_at == request.time;
+    }
+
+    match /chats/{chatID} {
+      allow get: if signedIn() && canReadChat(resource.data);
+      allow list: if signedIn() && request.auth.uid in resource.data.participant_ids;
+
+      allow create: if signedIn() && validNewChat(chatID, request.resource.data);
+
+      // The sender refreshes the chat list's preview alongside each message.
+      allow update: if signedIn()
+        && canTalkIn(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['last_message', 'updated_at'])
+        && validLastMessage(request.resource.data.last_message)
+        && request.resource.data.updated_at == request.time;
+
+      // Passed Down closes the chat a week later; the seller sets that with the listing.
+      allow update: if signedIn()
+        && resource.data.participant_ids[0] == request.auth.uid
+        && resource.data.get('read_only_after', null) == null
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read_only_after'])
+        && request.resource.data.read_only_after is timestamp
+        && request.resource.data.read_only_after > request.time
+        && passedDown(resource.data.listing_id);
+
+      match /messages/{messageID} {
+        allow read: if signedIn() && canReadChat(chatData(chatID));
+
+        allow create: if signedIn()
+          && canTalkIn(chatData(chatID))
+          && request.resource.data.keys().hasOnly(['id', 'chat_id', 'sender_id', 'body', 'created_at'])
+          && request.resource.data.get('id', messageID) == messageID
+          && request.resource.data.chat_id == chatID
+          && request.resource.data.sender_id == request.auth.uid
+          && request.resource.data.body is string
+          && request.resource.data.body.trim().size() >= 1
+          && request.resource.data.body.size() <= 2000
+          && request.resource.data.created_at == request.time;
+      }
+
+      match /meetups/{meetupID} {
+        allow read: if signedIn() && canReadChat(chatData(chatID));
+
+        allow create: if signedIn()
+          && canTalkIn(chatData(chatID))
+          && request.resource.data.keys().hasOnly(['id', 'chat_id', 'spot_id', 'proposed_at', 'proposed_by', 'status'])
+          && request.resource.data.get('id', meetupID) == meetupID
+          && request.resource.data.chat_id == chatID
+          && request.resource.data.proposed_by == request.auth.uid
+          && request.resource.data.status == 'proposed'
+          && request.resource.data.proposed_at is timestamp
+          && request.resource.data.proposed_at > request.time
+          && exists(/databases/$(database)/documents/campuses/$(myCampusID())/meetup_spots/$(request.resource.data.spot_id));
+
+        // The other participant answers a proposal.
+        allow update: if signedIn()
+          && request.auth.uid in chatData(chatID).participant_ids
+          && request.auth.uid != resource.data.proposed_by
+          && resource.data.status == 'proposed'
+          && request.resource.data.status in ['confirmed', 'declined']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
+      }
+    }
+
+    // Filed under offer and rater, so each party rates an exchange once.
+    function validRating(ratingID, rating) {
+      let offer = get(/databases/$(database)/documents/offers/$(rating.offer_id)).data;
+      return rating.keys().hasOnly(['id', 'offer_id', 'rater_id', 'ratee_id', 'campus_id', 'stars',
+          'feedback', 'created_at'])
+        && ratingID == rating.offer_id + '_' + request.auth.uid
+        && rating.rater_id == request.auth.uid
+        && offer.status == 'accepted'
+        && get(/databases/$(database)/documents/listings/$(offer.listing_id)).data.status == 'passed_down'
+        && ((offer.seller_id == request.auth.uid && rating.ratee_id == offer.bidder_id)
+          || (offer.bidder_id == request.auth.uid && rating.ratee_id == offer.seller_id))
+        && rating.campus_id == offer.campus_id
+        && rating.stars is int
+        && rating.stars >= 1
+        && rating.stars <= 5
+        && rating.feedback is string
+        && rating.feedback.size() <= 280
+        && rating.created_at == request.time;
+    }
+
+    match /ratings/{ratingID} {
+      allow read: if signedIn() && resource.data.campus_id == myCampusID();
+      allow create: if signedIn() && validRating(ratingID, request.resource.data);
+    }
+
+    // Write-only from the app; moderators read them in the console.
+    match /reports/{reportID} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['reporter_id', 'target_user_id', 'listing_id', 'chat_id',
+            'reason', 'details', 'created_at'])
+        && request.resource.data.reporter_id == request.auth.uid
+        && request.resource.data.target_user_id is string
+        && request.resource.data.target_user_id != request.auth.uid
+        && request.resource.data.reason in ['suspected_scam', 'payment_before_meeting', 'harassment',
+            'misleading_listing', 'something_else']
+        && request.resource.data.details is string
+        && request.resource.data.details.size() <= 2000
+        && (request.resource.data.get('listing_id', null) == null || request.resource.data.listing_id is string)
+        && (request.resource.data.get('chat_id', null) == null || request.resource.data.chat_id is string)
+        && request.resource.data.created_at == request.time;
+    }
+
+    // Filed under blocker and blocked, so the rules check a pair with exists(). The blocked person
+    // can read the block too: with no server, their app has to know whom to hide.
+    match /blocks/{blockID} {
+      allow read: if signedIn()
+        && (resource.data.blocker_id == request.auth.uid || resource.data.blocked_id == request.auth.uid);
+
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['blocker_id', 'blocked_id', 'created_at'])
+        && request.resource.data.blocker_id == request.auth.uid
+        && request.resource.data.blocked_id is string
+        && request.resource.data.blocked_id != request.auth.uid
+        && blockID == request.auth.uid + '_' + request.resource.data.blocked_id
+        && request.resource.data.created_at == request.time;
+    }
+
+    // Owner only. The owner's device keeps new_match_count, since no server matches new listings.
+    match /saved_searches/{searchID} {
+      allow read, delete: if signedIn() && resource.data.user_id == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.user_id == request.auth.uid;
+      allow update: if signedIn()
+        && resource.data.user_id == request.auth.uid
+        && request.resource.data.user_id == request.auth.uid;
     }
   }
 }
