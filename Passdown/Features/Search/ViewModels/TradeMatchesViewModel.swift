@@ -6,7 +6,7 @@ import OSLog
 @MainActor
 final class TradeMatchesViewModel: ObservableObject {
     enum State: Equatable {
-        case loading, loaded([TradeMatch]), failed
+        case loading, loaded([TradeMatch]), failed(FailureReason)
     }
 
     @Published private(set) var state: State = .loading
@@ -24,7 +24,7 @@ final class TradeMatchesViewModel: ObservableObject {
             state = .loaded(try await searchService.tradeMatches(for: item.id))
         } catch {
             Logger.network.error("Loading trade matches failed: \(error.localizedDescription, privacy: .private)")
-            state = .failed
+            state = .failed(FailureReason(error))
         }
     }
 }

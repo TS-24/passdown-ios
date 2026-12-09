@@ -14,6 +14,15 @@ struct SavedSearchesView: View {
 
     var body: some View {
         List {
+            if let failure = viewModel.actionFailure {
+                NoticeCard(
+                    kind: .warning,
+                    message: failure == .notBuiltYet
+                        ? "Deleting saved searches isn't built yet, so that search is still here."
+                        : "Couldn't delete that search. Check your connection and try again."
+                )
+                .listRowSeparator(.hidden)
+            }
             if viewModel.showsAlertsOffBanner {
                 AlertsOffBanner()
                     .listRowSeparator(.hidden)
@@ -21,6 +30,12 @@ struct SavedSearchesView: View {
             switch viewModel.loadState {
             case .loading where viewModel.searches.isEmpty:
                 ProgressView().frame(maxWidth: .infinity)
+            case .failed(.notBuiltYet) where viewModel.searches.isEmpty:
+                StateView(
+                    kind: .empty, title: "Saved searches aren't built yet",
+                    message: "Saving and watching searches hasn't been connected to the server yet.",
+                    systemImage: "hammer"
+                )
             case .failed where viewModel.searches.isEmpty:
                 StateView(kind: .error, title: "Couldn't load saved searches", message: "Check your connection and try again.", actionTitle: "Retry") {
                     Task { await viewModel.load() }

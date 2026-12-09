@@ -70,6 +70,14 @@ struct ProfileView: View {
                     Text("Trust & access").foregroundStyle(Color.muted)
                 }
                 Section {
+                    if let failure = viewModel.deleteAccountFailure {
+                        NoticeCard(
+                            kind: .warning,
+                            message: failure == .notBuiltYet
+                                ? "Deleting an account isn't built yet, so your account wasn't deleted."
+                                : "Couldn't delete your account. Check your connection and try again."
+                        )
+                    }
                     Button(role: .destructive) {
                         Task { await session.signOut() }
                     } label: {

@@ -6,12 +6,14 @@ import OSLog
 @MainActor
 final class SavedSearchesViewModel: ObservableObject {
     enum LoadState: Equatable {
-        case loading, loaded, failed
+        case loading, loaded, failed(FailureReason)
     }
 
     @Published private(set) var searches: [SavedSearch] = []
     @Published private(set) var loadState: LoadState = .loading
     @Published private(set) var notificationAuthorization: NotificationAuthorization = .notDetermined
+    /// Why the last delete didn't go through, shown above the list.
+    @Published private(set) var actionFailure: FailureReason?
 
     private let savedSearchService: SavedSearchServiceProtocol
     private let notificationService: NotificationServiceProtocol
@@ -34,16 +36,18 @@ final class SavedSearchesViewModel: ObservableObject {
             loadState = .loaded
         } catch {
             Logger.network.error("Loading saved searches failed: \(error.localizedDescription, privacy: .private)")
-            loadState = .failed
+            loadState = .failed(FailureReason(error))
         }
     }
 
     func delete(_ search: SavedSearch) async {
+        actionFailure = nil
         do {
             try await savedSearchService.deleteSavedSearch(id: search.id)
             searches.removeAll { $0.id == search.id }
         } catch {
             Logger.network.error("Deleting a saved search failed: \(error.localizedDescription, privacy: .private)")
+            actionFailure = FailureReason(error)
         }
     }
 
