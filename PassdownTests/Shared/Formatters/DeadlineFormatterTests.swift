@@ -28,6 +28,33 @@ struct DeadlineFormatterTests {
         #expect(formatter.isUrgent(deadline, now: now))
     }
 
+    /// Discover's live countdown ticks for listings closing within a day.
+    @Test func countdownUnderADayShowsHoursMinutesSeconds() {
+        let now = campusTime(month: 5, day: 8, hour: 10)
+        let deadline = now.addingTimeInterval(2 * 3_600 + 14 * 60 + 7)
+
+        #expect(formatter.countdown(until: deadline, now: now) == "Closes in 2:14:07")
+    }
+
+    @Test func spokenCountdownSkipsSeconds() {
+        let now = campusTime(month: 5, day: 8, hour: 10)
+        let deadline = now.addingTimeInterval(2 * 3_600 + 14 * 60 + 7)
+
+        #expect(formatter.spokenCountdown(until: deadline, now: now) == "Closes in 2 hours, 14 minutes")
+    }
+
+    @Test func noCountdownMoreThanADayAway() {
+        let now = campusTime(month: 5, day: 8, hour: 10)
+
+        #expect(formatter.countdown(until: now.addingTimeInterval(25 * 3_600), now: now) == nil)
+    }
+
+    @Test func noCountdownOnceEnded() {
+        let now = campusTime(month: 5, day: 8, hour: 10)
+
+        #expect(formatter.countdown(until: now.addingTimeInterval(-1), now: now) == nil)
+    }
+
     @Test func daysRoundUpPartialDays() {
         let now = campusTime(month: 5, day: 1, hour: 10)
 

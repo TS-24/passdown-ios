@@ -69,6 +69,9 @@ private struct CardDeadlines: View {
             } icon: {
                 Image(systemName: "clock")
             }
+            if formatter.isUrgent(listing.availableUntil, now: now) {
+                PickupCountdown(deadline: listing.availableUntil, formatter: formatter)
+            }
             if let biddingLine = formatter.biddingLine(for: listing, now: now) {
                 Label {
                     Text(verbatim: biddingLine)
@@ -80,6 +83,31 @@ private struct CardDeadlines: View {
         .font(.passdownSubheadlineEmphasized)
         .foregroundStyle(formatter.isUrgent(listing.availableUntil, now: now) ? Color.deadline : Color.ink)
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// A live "Closes in 2:14:07" for listings in their last day, ticking once a second.
+private struct PickupCountdown: View {
+    private static let tick: TimeInterval = 1
+
+    let deadline: Date
+    let formatter: DeadlineFormatter
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: Self.tick)) { context in
+            if let clock = formatter.countdown(until: deadline, now: context.date) {
+                Label {
+                    Text(verbatim: clock)
+                        .monospacedDigit()
+                        .contentTransition(.numericText(countsDown: true))
+                        .animation(reduceMotion ? nil : .default, value: clock)
+                } icon: {
+                    Image(systemName: "timer")
+                }
+                .accessibilityLabel(Text(verbatim: formatter.spokenCountdown(until: deadline, now: context.date) ?? clock))
+            }
+        }
     }
 }
 
