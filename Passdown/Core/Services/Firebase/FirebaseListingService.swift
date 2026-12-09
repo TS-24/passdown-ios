@@ -116,7 +116,7 @@ struct FirebaseListingService: ListingServiceProtocol, @unchecked Sendable {
             "available_until": availableUntil,
             "pickup_area_id": pickupAreaID.uuidString,
             "trade_interests": tradeInterests.flatMap { $0.isEmpty ? nil : $0 as Any } ?? NSNull(),
-            "listing_photos": draft.uploadedPhotoPath.map { [["storage_path": $0, "position": 0]] } ?? [],
+            "listing_photos": draft.uploadedPhotos.map { ["storage_path": $0.storagePath, "position": $0.position] },
         ]
     }
 

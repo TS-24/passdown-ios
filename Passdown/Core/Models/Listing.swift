@@ -1,7 +1,7 @@
 import Foundation
 
 enum ListingCategory: String, CaseIterable, Codable, Sendable, Hashable {
-    case appliances, furniture, storage, textbooks, electronics, decor, other
+    case appliances, furniture, storage, textbooks, electronics, decor, clothing, other
 
     var displayName: LocalizedStringResource {
         switch self {
@@ -11,6 +11,7 @@ enum ListingCategory: String, CaseIterable, Codable, Sendable, Hashable {
         case .textbooks: "Textbooks"
         case .electronics: "Electronics"
         case .decor: "Decor"
+        case .clothing: "Clothing"
         case .other: "Other"
         }
     }
@@ -23,6 +24,7 @@ enum ListingCategory: String, CaseIterable, Codable, Sendable, Hashable {
         case .textbooks: "books.vertical"
         case .electronics: "desktopcomputer"
         case .decor: "lamp.table"
+        case .clothing: "tshirt"
         case .other: "square.grid.2x2"
         }
     }

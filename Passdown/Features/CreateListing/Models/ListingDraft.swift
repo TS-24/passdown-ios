@@ -9,12 +9,21 @@ enum CreateListingStep: Int, CaseIterable, Codable, Sendable, Comparable {
     var previous: CreateListingStep? { CreateListingStep(rawValue: rawValue - 1) }
 }
 
+/// A photo in the create flow: picked bytes until uploaded, or only a path for one already on an edited listing.
+struct DraftPhoto: Codable, Sendable, Equatable, Identifiable {
+    var id = UUID()
+    var data: Data?
+    var uploadedPath: String?
+}
+
 /// Everything the create flow collects. Saved locally on every step change so nothing is lost.
 struct ListingDraft: Codable, Sendable, Equatable {
+    static let maxPhotoCount = 20
+
     /// Generated up front so a retried publish reuses the same photo path and listing ID.
     var listingID = UUID()
-    var photoData: Data?
-    var uploadedPhotoPath: String?
+    /// In display order; the first is the cover.
+    var photos: [DraftPhoto] = []
     var title = ""
     var category: ListingCategory?
     var pickupAreaID: UUID?
@@ -30,15 +39,20 @@ struct ListingDraft: Codable, Sendable, Equatable {
     var step: CreateListingStep = .photo
 
     var hasPhoto: Bool {
-        photoData != nil || uploadedPhotoPath != nil
+        !photos.isEmpty
+    }
+
+    /// What the listing stores, numbered in draft order so the first photo is the cover.
+    var uploadedPhotos: [ListingPhoto] {
+        photos.compactMap(\.uploadedPath).enumerated().map { ListingPhoto(storagePath: $1, position: $0) }
     }
 }
 
 extension ListingDraft {
-    /// Prefills the flow for editing an existing listing (the photo stays unless replaced).
+    /// Prefills the flow for editing an existing listing (its photos stay unless removed).
     init(editing listing: Listing) {
         listingID = listing.id
-        uploadedPhotoPath = listing.coverPhotoPath
+        photos = listing.photos.sorted { $0.position < $1.position }.map { DraftPhoto(uploadedPath: $0.storagePath) }
         title = listing.title
         category = listing.category
         pickupAreaID = listing.pickupAreaID

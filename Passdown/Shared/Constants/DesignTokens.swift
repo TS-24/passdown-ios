@@ -107,6 +107,7 @@ enum Size {
     static let categoryTileMinWidth: CGFloat = 100
     static let optionTileMinWidth: CGFloat = 150
     static let photoPreviewAspectRatio: CGFloat = 4.0 / 3.0
+    static let photoTileMinWidth: CGFloat = 96
     static let offerThumbnailWidth: CGFloat = 52
     static let offerThumbnailHeight: CGFloat = 42
 }

@@ -95,14 +95,15 @@ struct FirebaseServicesTests {
         #expect(Set(campus.areas) == Set(DummySeed.campus.areas))
     }
 
-    @Test func listingWithAPhotoIsCreatedListedAndEdited() async throws {
+    @Test func listingWithPhotosIsCreatedListedAndEdited() async throws {
         let owner = try await signUpStudent(firstName: "Ava")
         var draft = makeDraft(title: "Mini fridge")
         draft.options = [.sell, .bid]
         draft.priceDollars = 30
         draft.bidDeadline = .now.addingTimeInterval(2 * 86_400)
         let photoPath = try await backend.listing.uploadPhoto(jpeg, listingID: draft.listingID)
-        draft.uploadedPhotoPath = photoPath
+        let secondPhotoPath = try await backend.listing.uploadPhoto(Data(jpeg.reversed()), listingID: draft.listingID)
+        draft.photos = [DraftPhoto(uploadedPath: photoPath), DraftPhoto(uploadedPath: secondPhotoPath)]
 
         let created = try await backend.listing.createListing(draft)
 
@@ -113,7 +114,7 @@ struct FirebaseServicesTests {
         #expect(created.visibility == .campusOnly)
         #expect(created.sortedOptions == [.sell, .bid])
         #expect(created.priceDollars == 30)
-        #expect(created.coverPhotoPath == photoPath)
+        #expect(created.photos == [ListingPhoto(storagePath: photoPath, position: 0), ListingPhoto(storagePath: secondPhotoPath, position: 1)])
         #expect(try await backend.listing.myListings().map(\.id) == [draft.listingID])
 
         draft.title = "Mini fridge (3.1 cu ft)"
@@ -136,7 +137,7 @@ struct FirebaseServicesTests {
     @Test func classmatesListingShowsInTheirFeed() async throws {
         let seller = try await signUpStudent(firstName: "Ava")
         var draft = makeDraft(title: "Desk lamp", category: .decor)
-        draft.uploadedPhotoPath = try await backend.listing.uploadPhoto(jpeg, listingID: draft.listingID)
+        draft.photos = [DraftPhoto(uploadedPath: try await backend.listing.uploadPhoto(jpeg, listingID: draft.listingID))]
         _ = try await backend.listing.createListing(draft)
         _ = try await signUpStudent(firstName: "Ben")
         let feed = AppServices.live(firebase: backend).feed

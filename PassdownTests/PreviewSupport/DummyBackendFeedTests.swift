@@ -64,7 +64,7 @@ struct DummyBackendFeedTests {
 
     private static func futonDraft() -> ListingDraft {
         var draft = ListingDraft()
-        draft.uploadedPhotoPath = "seed/room.jpg"
+        draft.photos = [DraftPhoto(uploadedPath: "seed/room.jpg")]
         draft.title = "Futon"
         draft.category = .furniture
         draft.condition = .fair

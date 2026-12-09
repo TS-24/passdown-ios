@@ -5,25 +5,47 @@ import Testing
 
 @MainActor
 struct SwiftDataListingDraftStoreTests {
-    private func makeStore() throws -> SwiftDataListingDraftStore {
-        let container = try ModelContainer(
+    private let container: ModelContainer
+
+    init() throws {
+        container = try ModelContainer(
             for: ListingDraftRecord.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true)
         )
-        return SwiftDataListingDraftStore(container: container)
     }
 
-    @Test func roundTripsDraftWithPhoto() throws {
+    private func makeStore() throws -> SwiftDataListingDraftStore {
+        SwiftDataListingDraftStore(container: container)
+    }
+
+    private func storedPhotoCount() throws -> Int {
+        try container.mainContext.fetchCount(FetchDescriptor<ListingDraftPhotoRecord>())
+    }
+
+    @Test func roundTripsDraftWithPhotos() throws {
         let store = try makeStore()
         var draft = ListingDraft()
         draft.title = "Desk lamp"
-        draft.photoData = Data([1, 2, 3])
+        draft.photos = [DraftPhoto(data: Data([1, 2, 3]), uploadedPath: "photos/lamp"), DraftPhoto(data: Data([4, 5]))]
         draft.options = [.free, .trade]
         draft.step = .options
 
         store.save(draft, ownerID: PreviewData.jordanID)
 
         #expect(store.load(ownerID: PreviewData.jordanID) == draft)
+    }
+
+    @Test func removedPhotoIsDroppedOnSave() throws {
+        let store = try makeStore()
+        var draft = ListingDraft()
+        draft.photos = [DraftPhoto(data: Data([1])), DraftPhoto(data: Data([2]))]
+        store.save(draft, ownerID: PreviewData.jordanID)
+
+        draft.photos.removeFirst()
+        store.save(draft, ownerID: PreviewData.jordanID)
+
+        #expect(store.load(ownerID: PreviewData.jordanID)?.photos == draft.photos)
+        #expect(try storedPhotoCount() == 1)
     }
 
     @Test func keepsOneDraftPerOwner() throws {
@@ -42,10 +64,13 @@ struct SwiftDataListingDraftStoreTests {
 
     @Test func deleteRemovesDraft() throws {
         let store = try makeStore()
-        store.save(ListingDraft(), ownerID: PreviewData.jordanID)
+        var draft = ListingDraft()
+        draft.photos = [DraftPhoto(data: Data([1]))]
+        store.save(draft, ownerID: PreviewData.jordanID)
 
         store.delete(ownerID: PreviewData.jordanID)
 
         #expect(store.load(ownerID: PreviewData.jordanID) == nil)
+        #expect(try storedPhotoCount() == 0)
     }
 }

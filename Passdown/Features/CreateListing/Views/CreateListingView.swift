@@ -27,6 +27,7 @@ struct CreateListingView: View {
         }
         .task {
             viewModel.loadDraft()
+            await viewModel.loadPhotoURLs()
             await viewModel.loadCampus()
         }
     }
@@ -130,7 +131,7 @@ private struct PublishErrorCard: View {
     var body: some View {
         switch error {
         case .photoUploadFailed:
-            NoticeCard(kind: .warning, title: "Photo upload failed", message: "Your photo didn't upload. The draft is saved.")
+            NoticeCard(kind: .warning, title: "Photo upload failed", message: "Check your connection and try again. The draft is saved.")
         case .publishFailed:
             NoticeCard(kind: .warning, title: "Couldn't publish", message: "Check your connection and try again. The draft is saved.")
         case .campusUnavailable:

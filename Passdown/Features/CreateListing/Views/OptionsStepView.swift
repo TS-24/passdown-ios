@@ -5,8 +5,8 @@ struct OptionsStepView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.lg) {
-            CreateStepHeader(title: "How can people get it?", subtitle: "Pick as many as you like. Free and Trade move things fastest.")
-            OptionGrid(selection: viewModel.draft.options, toggle: viewModel.toggle)
+            CreateStepHeader(title: "How can people get it?", subtitle: "Give it away free, or mix Sell, Trade, and Bid.")
+            OptionGrid(selection: viewModel.draft.options, canSelect: viewModel.canSelect, toggle: viewModel.toggle)
             if viewModel.showsPriceField {
                 SectionLabel("Asking price")
                 PriceField(text: $viewModel.priceText)
@@ -41,6 +41,7 @@ struct OptionsStepView: View {
 
 private struct OptionGrid: View {
     let selection: Set<ExchangeOption>
+    let canSelect: (ExchangeOption) -> Bool
     let toggle: (ExchangeOption) -> Void
 
     var body: some View {
@@ -49,6 +50,7 @@ private struct OptionGrid: View {
                 OptionTile(option: option, isSelected: selection.contains(option)) {
                     toggle(option)
                 }
+                .disabled(!canSelect(option))
             }
         }
     }
@@ -58,6 +60,8 @@ private struct OptionTile: View {
     let option: ExchangeOption
     let isSelected: Bool
     let action: () -> Void
+
+    @Environment(\.isEnabled) private var isEnabled
 
     var body: some View {
         Button(action: action) {
@@ -85,6 +89,7 @@ private struct OptionTile: View {
             .contentShape(RoundedRectangle(cornerRadius: Radius.md))
         }
         .buttonStyle(.plain)
+        .opacity(isEnabled ? 1 : Opacity.muted)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }

@@ -25,7 +25,7 @@ enum PassdownModelContainer {
     }()
 }
 
-/// Keeps one listing draft per user in SwiftData. The photo is stored outside the JSON payload.
+/// Keeps one listing draft per user in SwiftData. Photo bytes are stored outside the JSON payload.
 @MainActor
 final class SwiftDataListingDraftStore: ListingDraftStoreProtocol {
     // The context doesn't keep its container alive, so the store holds both.
@@ -41,7 +41,10 @@ final class SwiftDataListingDraftStore: ListingDraftStoreProtocol {
         do {
             guard let record = try record(for: ownerID) else { return nil }
             var draft = try JSONDecoder().decode(ListingDraft.self, from: record.payload)
-            draft.photoData = record.photoData
+            let photoData = Dictionary(record.photos.map { ($0.photoID, $0.data) }) { first, _ in first }
+            for index in draft.photos.indices {
+                draft.photos[index].data = photoData[draft.photos[index].id]
+            }
             return draft
         } catch {
             Logger.persistence.error("Loading the listing draft failed: \(error.localizedDescription, privacy: .public)")
@@ -52,15 +55,18 @@ final class SwiftDataListingDraftStore: ListingDraftStoreProtocol {
     func save(_ draft: ListingDraft, ownerID: UUID) {
         do {
             var payloadDraft = draft
-            payloadDraft.photoData = nil
+            for index in payloadDraft.photos.indices { payloadDraft.photos[index].data = nil }
             let payload = try JSONEncoder().encode(payloadDraft)
+            let draftRecord: ListingDraftRecord
             if let existing = try record(for: ownerID) {
                 existing.payload = payload
-                existing.photoData = draft.photoData
                 existing.updatedAt = .now
+                draftRecord = existing
             } else {
-                context.insert(ListingDraftRecord(ownerID: ownerID, payload: payload, photoData: draft.photoData, updatedAt: .now))
+                draftRecord = ListingDraftRecord(ownerID: ownerID, payload: payload, updatedAt: .now)
+                context.insert(draftRecord)
             }
+            syncPhotos(of: draftRecord, with: draft.photos)
             try context.save()
         } catch {
             Logger.persistence.error("Saving the listing draft failed: \(error.localizedDescription, privacy: .public)")
@@ -75,6 +81,19 @@ final class SwiftDataListingDraftStore: ListingDraftStoreProtocol {
             }
         } catch {
             Logger.persistence.error("Deleting the listing draft failed: \(error.localizedDescription, privacy: .public)")
+        }
+    }
+
+    /// Photos never change once picked, so only added ones are written and removed ones deleted.
+    private func syncPhotos(of draftRecord: ListingDraftRecord, with photos: [DraftPhoto]) {
+        let keptIDs = Set(photos.map(\.id))
+        for stored in draftRecord.photos where !keptIDs.contains(stored.photoID) {
+            context.delete(stored)
+        }
+        let storedIDs = Set(draftRecord.photos.map(\.photoID))
+        for photo in photos where !storedIDs.contains(photo.id) {
+            guard let data = photo.data else { continue }
+            draftRecord.photos.append(ListingDraftPhotoRecord(photoID: photo.id, data: data))
         }
     }
 
