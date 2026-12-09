@@ -15,6 +15,7 @@ enum DummySearchEngine {
         .textbooks: ["book", "books", "textbook", "textbooks"],
         .electronics: ["monitor", "laptop", "fan", "tech", "electronics", "speaker", "charger"],
         .decor: ["lamp", "lighting", "light", "rug", "decor", "poster", "cushion"],
+        .clothing: ["clothes", "clothing", "shirt", "jacket", "coat", "hoodie", "sweater", "jeans", "shoes", "dress"],
     ]
 
     private static let stopWords: Set<String> = [

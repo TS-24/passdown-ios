@@ -69,6 +69,10 @@ describe('creating a listing', () => {
     await assertFails(createAsJordan({ condition: 'broken' }));
   });
 
+  test('Clothing is a category', async () => {
+    await assertSucceeds(createAsJordan({ category: 'clothing' }));
+  });
+
   test('unknown fields are rejected', async () => {
     await assertFails(createAsJordan({ featured: true }));
   });

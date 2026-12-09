@@ -97,6 +97,10 @@ struct DummyBackendSearchTests {
         #expect(DummySearchEngine.parse("anything under $20 that's free", campus: DummySeed.campus).maxPriceDollars == 20)
     }
 
+    @Test func clothingWordsPointAtClothing() {
+        #expect(DummySearchEngine.parse("a warm winter jacket", campus: DummySeed.campus).categories == [.clothing])
+    }
+
     @Test func fridgeSearchReturnsFridgesWithReasons() async throws {
         let backend = DummyBackend()
         try await signIn(backend, as: "noah")

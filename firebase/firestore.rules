@@ -51,7 +51,7 @@ service cloud.firestore {
         && data.title.trim().size() <= 80
         && data.description is string
         && data.description.size() <= 1000
-        && data.category in ['appliances', 'furniture', 'storage', 'textbooks', 'electronics', 'decor', 'other']
+        && data.category in ['appliances', 'furniture', 'storage', 'textbooks', 'electronics', 'decor', 'clothing', 'other']
         && data.condition in ['like_new', 'good', 'fair']
         && options is list
         && options.size() > 0
