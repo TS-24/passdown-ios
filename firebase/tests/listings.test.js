@@ -1,5 +1,4 @@
-// Ported from supabase/tests/0002_listings.test.sql: the listing CHECK constraints and
-// create/update RPC rules, plus campus-scoped reads.
+// The listing field checks on create and edit, plus campus-scoped reads.
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { collection, deleteField, doc, getDoc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';

@@ -1,5 +1,4 @@
-// Ported from supabase/tests/0001_profiles.test.sql: campus email rules at sign-up,
-// campus-scoped reads, and display-only profile edits.
+// Campus email rules at sign-up, campus-scoped reads, and display-only profile edits.
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
 import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
