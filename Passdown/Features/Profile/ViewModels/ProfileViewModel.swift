@@ -13,7 +13,7 @@ final class ProfileViewModel: ObservableObject {
     /// A swipe-to-Decline that didn't go through; the offer stays on the card.
     @Published private(set) var declineFailed = false
     /// Why Delete account didn't go through; kept apart from the stats error.
-    @Published private(set) var deleteAccountFailure: FailureReason?
+    @Published private(set) var deleteAccountFailure: AuthError?
 
     /// Whether the card is opened past its first few offers ("Show 2 more").
     @Published private(set) var showsAllNeedsResponse = false
@@ -49,14 +49,14 @@ final class ProfileViewModel: ObservableObject {
     }
 
     /// True once the account is gone; the screen then signs out.
-    func deleteAccount() async -> Bool {
+    func deleteAccount(password: String) async -> Bool {
         deleteAccountFailure = nil
         do {
-            try await savedSearchService.deleteAccount()
+            try await savedSearchService.deleteAccount(password: password)
             return true
         } catch {
             Logger.network.error("Deleting the account failed: \(error.localizedDescription, privacy: .private)")
-            deleteAccountFailure = FailureReason(error)
+            deleteAccountFailure = AuthError(error)
             return false
         }
     }

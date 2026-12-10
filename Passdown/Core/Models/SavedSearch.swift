@@ -45,5 +45,6 @@ protocol SavedSearchServiceProtocol: Sendable {
     /// Re-running a saved search clears its new-match count.
     func markSeen(id: UUID) async throws
     /// Anonymizes my profile, withdraws my listings, closes my offers, and signs me out (plan M16).
-    func deleteAccount() async throws
+    /// Takes the password because Firebase only deletes a recent sign-in.
+    func deleteAccount(password: String) async throws
 }

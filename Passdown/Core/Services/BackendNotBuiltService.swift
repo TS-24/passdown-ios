@@ -45,5 +45,5 @@ struct BackendNotBuiltService: FeedServiceProtocol, PublicProfileServiceProtocol
     func saveSearch(_ request: FeedRequest) async throws -> SavedSearch { throw BackendError.notBuiltYet }
     func deleteSavedSearch(id: UUID) async throws { throw BackendError.notBuiltYet }
     func markSeen(id: UUID) async throws { throw BackendError.notBuiltYet }
-    func deleteAccount() async throws { throw BackendError.notBuiltYet }
+    func deleteAccount(password: String) async throws { throw BackendError.notBuiltYet }
 }

@@ -107,7 +107,7 @@ struct DummyBackendSavedSearchTests {
 
     @Test func deletedAccountDisappearsFromOtherPeoplesChats() async throws {
         let backend = DummyBackend()
-        try await backend.deleteAccount()
+        try await backend.deleteAccount(password: "correct horse")
 
         try await signIn(backend, as: "chris")
 
@@ -117,7 +117,7 @@ struct DummyBackendSavedSearchTests {
     @Test func deleteAccountWithdrawsListingsAndHidesProfile() async throws {
         let backend = DummyBackend()
 
-        try await backend.deleteAccount()
+        try await backend.deleteAccount(password: "correct horse")
 
         #expect(await backend.currentUserID == nil)
         #expect(await backend.listings.filter { $0.ownerID == PreviewData.jordan.id && $0.status == .active }.isEmpty)
@@ -146,9 +146,40 @@ struct SaveAndDeleteTests {
         let backend = DummyBackend()
         let viewModel = ProfileViewModel(user: UserSummary(PreviewData.jordan), profileService: backend, safetyService: backend, savedSearchService: backend, offerService: backend)
 
-        let deleted = await viewModel.deleteAccount()
+        let deleted = await viewModel.deleteAccount(password: "correct horse")
 
         #expect(deleted)
         #expect(await backend.currentUserID == nil)
     }
+
+    @Test func wrongPasswordKeepsTheAccount() async {
+        let backend = DummyBackend()
+        let viewModel = ProfileViewModel(
+            user: UserSummary(PreviewData.jordan), profileService: backend, safetyService: backend,
+            savedSearchService: WrongPasswordSavedSearches(), offerService: backend
+        )
+
+        let deleted = await viewModel.deleteAccount(password: "not it")
+
+        #expect(!deleted)
+        #expect(viewModel.deleteAccountFailure == .wrongPassword)
+        #expect(!viewModel.didFail, "A failed delete isn't a stats error")
+    }
+
+    @Test func deletedPeopleShowAsFormerMember() {
+        var deleted = PreviewData.jordan
+        deleted.deletedAt = .now
+
+        #expect(UserSummary(deleted).displayName == "Former member")
+        #expect(UserSummary(PreviewData.jordan).displayName == "Jordan M.")
+    }
+}
+
+/// What live mode answers when the password is wrong.
+private struct WrongPasswordSavedSearches: SavedSearchServiceProtocol {
+    func savedSearches() async throws -> [SavedSearch] { [] }
+    func saveSearch(_ request: FeedRequest) async throws -> SavedSearch { throw AuthError.unknown }
+    func deleteSavedSearch(id: UUID) async throws {}
+    func markSeen(id: UUID) async throws {}
+    func deleteAccount(password: String) async throws { throw AuthError.wrongPassword }
 }

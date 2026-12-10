@@ -63,21 +63,6 @@ struct NotBuiltYetMessageTests {
 
         #expect(viewModel.actionFailure == .notBuiltYet)
     }
-
-    /// Delete account goes through the saved-search service, and used to show the stats error when it failed.
-    @Test func deleteAccountSaysNotBuiltYetWithoutTheStatsError() async {
-        let backend = DummyBackend()
-        let viewModel = ProfileViewModel(
-            user: UserSummary(PreviewData.jordan), profileService: backend, safetyService: backend,
-            savedSearchService: BackendNotBuiltService(), offerService: backend
-        )
-
-        let deleted = await viewModel.deleteAccount()
-
-        #expect(!deleted)
-        #expect(viewModel.deleteAccountFailure == .notBuiltYet)
-        #expect(!viewModel.didFail)
-    }
 }
 
 private struct OfflineSearchService: SearchServiceProtocol {

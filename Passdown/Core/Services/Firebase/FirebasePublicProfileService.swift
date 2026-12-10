@@ -14,7 +14,8 @@ struct FirebasePublicProfileService: PublicProfileServiceProtocol, @unchecked Se
     }
 
     func publicProfile(uid: String) async throws -> PublicProfile {
-        guard let profile = try await profiles.profile(uid: uid) else { throw FirebaseServiceError.missingProfile }
+        // A deleted account's profile disappears for everyone.
+        guard let profile = try await profiles.profile(uid: uid), profile.deletedAt == nil else { throw FirebaseServiceError.missingProfile }
         let campusID = profile.campusID.uuidString
         async let campusName = campuses.name(ofCampus: campusID)
         async let passedDownCount = passedDownCount(uid: uid, campusID: campusID)

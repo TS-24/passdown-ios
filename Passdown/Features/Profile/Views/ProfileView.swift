@@ -8,6 +8,7 @@ struct ProfileView: View {
     private let services: AppServices
     @State private var exchangeToRate: OfferSummary?
     @State private var isConfirmingDelete = false
+    @State private var deletePassword = ""
     @State private var path = NavigationPath()
     @Environment(NavigationRouter.self) private var router
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -76,12 +77,7 @@ struct ProfileView: View {
                 }
                 Section {
                     if let failure = viewModel.deleteAccountFailure {
-                        NoticeCard(
-                            kind: .warning,
-                            message: failure == .notBuiltYet
-                                ? "Deleting an account isn't built yet, so your account wasn't deleted."
-                                : "Couldn't delete your account. Check your connection and try again."
-                        )
+                        NoticeCard(kind: .warning, message: "Your account wasn't deleted. \(failure.localizedDescription)")
                     }
                     Button(role: .destructive) {
                         Task { await session.signOut() }
@@ -122,14 +118,18 @@ struct ProfileView: View {
                 guard let route, route.tab == .profile, let linked = router.consume() else { return }
                 open(linked)
             }
-            .confirmationDialog(Text("Delete your account?"), isPresented: $isConfirmingDelete, titleVisibility: .visible) {
+            .alert(Text("Delete your account?"), isPresented: $isConfirmingDelete) {
+                SecureField("Password", text: $deletePassword)
                 Button("Delete account", role: .destructive) {
+                    let password = deletePassword
+                    deletePassword = ""
                     Task {
-                        if await viewModel.deleteAccount() { await session.signOut() }
+                        if await viewModel.deleteAccount(password: password) { await session.signOut() }
                     }
                 }
+                Button("Cancel", role: .cancel) { deletePassword = "" }
             } message: {
-                Text("Your listings are withdrawn, your offers close, and your profile disappears for everyone. This can't be undone.")
+                Text("Enter your password to confirm. Your listings are withdrawn, your offers close, and your profile disappears for everyone. This can't be undone.")
             }
             .fullScreenCover(item: $exchangeToRate, onDismiss: { Task { await viewModel.load() } }) { exchange in
                 RatingView(viewModel: RatingViewModel(exchange: exchange, ratee: viewModel.ratee(for: exchange), safetyService: services.safety))

@@ -16,6 +16,8 @@ struct Profile: Codable, Identifiable, Sendable, Equatable {
     var lastInitial: String
     var classYear: Int?
     let verification: Verification
+    /// Set when the account was deleted; the name is cleared then too.
+    var deletedAt: Date?
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -25,5 +27,6 @@ struct Profile: Codable, Identifiable, Sendable, Equatable {
         case lastInitial = "last_initial"
         case classYear = "class_year"
         case verification
+        case deletedAt = "deleted_at"
     }
 }
