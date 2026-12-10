@@ -28,6 +28,8 @@ final class FirebaseEmulatorUITests: DummyDataUITestCase {
         app.completeProfile(firstName: "Ava", lastInitial: "L")
         XCTAssertTrue(app.staticTexts["You're campus verified"].waitForExistence(timeout: 10))
         app.buttons["Start exploring"].tap()
+        XCTAssertTrue(app.navigationBars["Discover"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Describe what you need"].exists, "AI search stays hidden in live mode")
 
         app.tabBars.buttons["Add"].tap()
         XCTAssertTrue(app.navigationBars["New listing"].waitForExistence(timeout: 5))

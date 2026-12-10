@@ -43,9 +43,11 @@ struct DiscoverView: View {
                 prompt: Text("Search listings")
             )
             .toolbar {
-                ToolbarItem(placement: .topBarLeading) {
-                    NavigationLink(value: SearchRoute()) {
-                        Label("Describe what you need", systemImage: "sparkles")
+                if services.isAISearchAvailable {
+                    ToolbarItem(placement: .topBarLeading) {
+                        NavigationLink(value: SearchRoute()) {
+                            Label("Describe what you need", systemImage: "sparkles")
+                        }
                     }
                 }
             }

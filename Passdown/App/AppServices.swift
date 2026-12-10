@@ -17,6 +17,8 @@ struct AppServices: Sendable {
     let safety: any SafetyServiceProtocol
     let search: any SearchServiceProtocol
     let savedSearches: any SavedSearchServiceProtocol
+    /// AI search needs a server to hold the model's API key, which the free Firebase plan doesn't have.
+    let isAISearchAvailable: Bool
 
     /// One instance for the app's lifetime, so every screen sees the same dummy data.
     static let shared: AppServices = {
@@ -58,7 +60,8 @@ struct AppServices: Sendable {
             community: backend,
             safety: backend,
             search: backend,
-            savedSearches: backend
+            savedSearches: backend,
+            isAISearchAvailable: true
         )
     }
 
@@ -77,7 +80,8 @@ struct AppServices: Sendable {
             community: notBuilt,
             safety: notBuilt,
             search: notBuilt,
-            savedSearches: notBuilt
+            savedSearches: notBuilt,
+            isAISearchAvailable: false
         )
     }
 
