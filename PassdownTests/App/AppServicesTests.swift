@@ -34,6 +34,7 @@ struct AppServicesTests {
         #expect(services.chats is FirebaseChatService)
         #expect(services.safety is FirebaseSafetyService)
         #expect(services.search is FirebaseSearchService)
+        #expect(services.savedSearches is FirebaseSavedSearchService)
     }
 
     @Test func aiSearchShowsOnlyOnDummyData() {

@@ -493,13 +493,36 @@ service cloud.firestore {
         && request.resource.data.created_at == request.time;
     }
 
+    // Discover's search words and filter pills, as the client's FeedFilters encodes them.
+    function validSavedSearch(searchID, search) {
+      let filters = search.filters;
+      return search.keys().hasOnly(['id', 'user_id', 'query', 'filters', 'new_match_count', 'created_at', 'last_checked_at'])
+        && search.get('id', searchID) == searchID
+        && search.user_id == request.auth.uid
+        && search.query is string
+        && search.query.size() <= 100
+        && filters is map
+        && filters.keys().hasOnly(['category', 'max_price', 'condition'])
+        && (filters.get('category', null) == null
+          || filters.category in ['appliances', 'furniture', 'storage', 'textbooks', 'electronics', 'decor', 'clothing', 'other'])
+        && (filters.get('max_price', null) == null
+          || (filters.max_price is int && filters.max_price >= 0 && filters.max_price <= 10000))
+        && (filters.get('condition', null) == null || filters.condition in ['like_new', 'good', 'fair'])
+        && search.new_match_count == 0
+        && search.created_at == request.time
+        && search.last_checked_at is timestamp;
+    }
+
     // Owner only. The owner's device keeps new_match_count, since no server matches new listings.
     match /saved_searches/{searchID} {
       allow read, delete: if signedIn() && resource.data.user_id == request.auth.uid;
-      allow create: if signedIn() && request.resource.data.user_id == request.auth.uid;
+      allow create: if signedIn() && validSavedSearch(searchID, request.resource.data);
       allow update: if signedIn()
         && resource.data.user_id == request.auth.uid
-        && request.resource.data.user_id == request.auth.uid;
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['new_match_count', 'last_checked_at'])
+        && request.resource.data.new_match_count is int
+        && request.resource.data.new_match_count >= 0
+        && request.resource.data.last_checked_at is timestamp;
     }
   }
 }

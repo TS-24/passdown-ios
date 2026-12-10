@@ -32,8 +32,14 @@ struct DummySeed {
             ratings: Safety.ratings(now: now),
             priorExchangeCounts: Safety.priorExchangeCounts,
             savedSearches: [
-                SavedSearch(id: uuid("88888888-8888-4888-8888-000000000001"), userID: Cast.jordan.id, query: "free or cheap furniture", newMatchCount: 3, createdAt: now - 4 * 86_400),
-                SavedSearch(id: uuid("88888888-8888-4888-8888-000000000002"), userID: Cast.jordan.id, query: "mini fridge near North Campus", newMatchCount: 0, createdAt: now - 2 * 86_400),
+                SavedSearch(
+                    id: uuid("88888888-8888-4888-8888-000000000001"), userID: Cast.jordan.id, query: "",
+                    filters: FeedFilters(category: .furniture, maxPrice: 20), newMatchCount: 3, createdAt: now - 4 * 86_400, lastCheckedAt: now - 86_400
+                ),
+                SavedSearch(
+                    id: uuid("88888888-8888-4888-8888-000000000002"), userID: Cast.jordan.id, query: "mini fridge",
+                    filters: FeedFilters(), newMatchCount: 0, createdAt: now - 2 * 86_400, lastCheckedAt: now - 86_400
+                ),
             ],
             signedInUserID: PreviewData.jordan.id
         )

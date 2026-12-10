@@ -21,6 +21,9 @@ struct DiscoverView: View {
             VStack(spacing: 0) {
                 DiscoverFilterBar(filters: $viewModel.filters)
                     .padding(.vertical, Spacing.xs)
+                if viewModel.isSearching {
+                    SaveSearchRow(viewModel: viewModel)
+                }
                 if viewer.role == .community {
                     VStack(alignment: .leading, spacing: Spacing.xxs) {
                         Text("Shared nearby").font(.passdownTitle2).accessibilityAddTraits(.isHeader)
@@ -55,6 +58,14 @@ struct DiscoverView: View {
                 SearchFlowView(route: route, services: services)
             }
             .listingDestinations(viewer: viewer, services: services)
+            .alert(
+                "Couldn't save this search",
+                isPresented: Binding(get: { viewModel.saveSearchFailure != nil }, set: { if !$0 { viewModel.saveSearchFailure = nil } })
+            ) {
+                Button("OK", role: .cancel) {}
+            } message: {
+                Text("Check your connection and try again.")
+            }
             .fullScreenCover(item: $viewModel.reportedListing) { item in
                 ReportView(
                     viewModel: ReportViewModel(target: item.seller, listingID: item.id, safetyService: services.safety),
@@ -70,6 +81,31 @@ struct DiscoverView: View {
                 path.append(linked)
             }
         }
+    }
+}
+
+/// Under the filters rather than in the toolbar, which iOS hides while the search field is active.
+private struct SaveSearchRow: View {
+    @ObservedObject var viewModel: DiscoverViewModel
+
+    var body: some View {
+        HStack {
+            Text("Get new matches counted on Saved searches")
+                .font(.passdownFootnote)
+                .foregroundStyle(Color.muted)
+            Spacer(minLength: Spacing.sm)
+            Button { Task { await viewModel.saveSearch() } } label: {
+                if viewModel.isCurrentSearchSaved {
+                    Label("Saved", systemImage: "bookmark.fill")
+                } else {
+                    Label("Save search", systemImage: "bookmark")
+                }
+            }
+            .font(.passdownSubheadlineEmphasized)
+            .frame(minHeight: Size.minTapTarget)
+            .disabled(viewModel.isCurrentSearchSaved)
+        }
+        .padding(.horizontal, Spacing.md)
     }
 }
 
@@ -97,7 +133,7 @@ private struct DiscoverFeed: View {
     }
 }
 
-private struct FeedList: View {
+struct FeedList: View {
     @ObservedObject var viewModel: DiscoverViewModel
 
     var body: some View {
@@ -127,7 +163,7 @@ private struct FeedList: View {
 }
 
 /// Placeholder cards while the first page loads.
-private struct FeedSkeleton: View {
+struct FeedSkeleton: View {
     private static let placeholderCount = 2
 
     var body: some View {
@@ -188,14 +224,14 @@ private struct DiscoverFilterBar: View {
     }
 
     private static func priceText(_ dollars: Int) -> Text {
-        dollars == 0 ? Text("Free") : Text("\(dollars.formatted(.dollars)) or less")
+        Text(verbatim: FeedFilters.priceDescription(dollars))
     }
 }
 
 @MainActor
 private func previewDiscover(_ backend: DummyBackend = DummyBackend()) -> some View {
     DiscoverView(
-        viewModel: DiscoverViewModel(feedService: backend, campusService: backend, viewerID: PreviewData.jordan.id),
+        viewModel: DiscoverViewModel(feedService: backend, campusService: backend, savedSearchService: backend, viewerID: PreviewData.jordan.id),
         viewer: PreviewData.jordan,
         services: AppServices.dummy(),
         onCreate: {}

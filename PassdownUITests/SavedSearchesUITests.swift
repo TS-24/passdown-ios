@@ -6,7 +6,7 @@ final class SavedSearchesUITests: DummyDataUITestCase {
         let app = launchApp()
         openSavedSearches(app)
 
-        let furniture = element(app, containing: "Free or cheap furniture")
+        let furniture = element(app, containing: "Furniture · $20 or less")
         XCTAssertTrue(furniture.waitForExistence(timeout: 5))
         XCTAssertTrue(furniture.label.contains("3 new matches"))
         snapshot("saved-searches")
@@ -14,7 +14,7 @@ final class SavedSearchesUITests: DummyDataUITestCase {
 
         XCTAssertTrue(element(app, containing: "Rolling desk chair").waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(element(app, containing: "Free or cheap furniture").label.contains("No new matches"), "Re-running should clear the count")
+        XCTAssertTrue(element(app, containing: "Furniture · $20 or less").label.contains("No new matches"), "Re-running should clear the count")
     }
 
     @MainActor
@@ -30,13 +30,33 @@ final class SavedSearchesUITests: DummyDataUITestCase {
         XCTAssertTrue(element(app, containing: "Desk lamp").waitForExistence(timeout: 5))
     }
 
+    /// Discover's search words and filters save together, and the saved list names both.
+    @MainActor
+    func testSaveSearchFromDiscover() throws {
+        let app = launchApp()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 10))
+        search.tap()
+        search.typeText("lamp")
+        app.buttons["Category"].tap()
+        app.buttons["Decor"].tap()
+        let save = app.buttons["Save search"]
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        save.tap()
+        XCTAssertTrue(app.buttons["Saved"].waitForExistence(timeout: 5))
+
+        // The keyboard hides the tab bar.
+        search.typeText("\n")
+        openSavedSearches(app)
+        XCTAssertTrue(element(app, containing: "Lamp · Decor").waitForExistence(timeout: 5))
+    }
+
     @MainActor
     func testDeleteAccountSignsOut() throws {
         let app = launchApp()
         XCTAssertTrue(app.tabBars.buttons["Profile"].waitForExistence(timeout: 10))
         app.tabBars.buttons["Profile"].tap()
-        app.swipeUp()
-        app.buttons["Delete account"].tap()
+        app.scrollTo(app.buttons["Delete account"]).tap()
         snapshot("delete-account-confirm")
         app.sheets.buttons["Delete account"].firstMatch.tap()
 

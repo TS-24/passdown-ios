@@ -50,7 +50,10 @@ struct MainTabView: View {
         case .discover:
             if let viewer = session.profile {
                 DiscoverView(
-                    viewModel: DiscoverViewModel(feedService: AppServices.shared.feed, campusService: AppServices.shared.campus, viewerID: viewer.id),
+                    viewModel: DiscoverViewModel(
+                        feedService: AppServices.shared.feed, campusService: AppServices.shared.campus,
+                        savedSearchService: AppServices.shared.savedSearches, viewerID: viewer.id
+                    ),
                     viewer: viewer,
                     services: AppServices.shared,
                     onCreate: { listingEditor = .new }

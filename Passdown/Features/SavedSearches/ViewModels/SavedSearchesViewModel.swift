@@ -42,8 +42,8 @@ final class SavedSearchesViewModel: ObservableObject {
         }
     }
 
-    /// Clears the new-match count and returns the query to run again.
-    func rerun(_ search: SavedSearch) async -> String {
+    /// Clears the new-match count as the search runs again.
+    func rerun(_ search: SavedSearch) async {
         do {
             try await savedSearchService.markSeen(id: search.id)
             if let index = searches.firstIndex(where: { $0.id == search.id }) {
@@ -52,6 +52,5 @@ final class SavedSearchesViewModel: ObservableObject {
         } catch {
             Logger.network.error("Marking a saved search seen failed: \(error.localizedDescription, privacy: .private)")
         }
-        return search.query
     }
 }

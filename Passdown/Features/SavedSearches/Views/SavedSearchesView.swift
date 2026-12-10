@@ -3,11 +3,13 @@ import SwiftUI
 /// My saved searches with their new matches.
 struct SavedSearchesView: View {
     @StateObject private var viewModel: SavedSearchesViewModel
+    private let viewerID: UUID
     private let services: AppServices
-    @State private var rerunRoute: SearchRoute?
+    @State private var rerunSearch: SavedSearch?
 
-    init(viewModel: @autoclosure @escaping () -> SavedSearchesViewModel, services: AppServices) {
+    init(viewModel: @autoclosure @escaping () -> SavedSearchesViewModel, viewerID: UUID, services: AppServices) {
         _viewModel = StateObject(wrappedValue: viewModel())
+        self.viewerID = viewerID
         self.services = services
     }
 
@@ -36,13 +38,15 @@ struct SavedSearchesView: View {
                     Task { await viewModel.load() }
                 }
             case _ where viewModel.searches.isEmpty:
-                StateView(kind: .empty, title: "No saved searches yet", message: "Save a search to keep watching move-out listings without repeating it.", systemImage: "bell", actionTitle: "Start a search") {
-                    rerunRoute = SearchRoute()
-                }
+                StateView(
+                    kind: .empty, title: "No saved searches yet",
+                    message: "Search or filter in Discover, then tap Save search to keep watching for new listings.", systemImage: "bookmark"
+                )
             default:
                 ForEach(viewModel.searches) { search in
                     Button {
-                        Task { rerunRoute = SearchRoute(query: await viewModel.rerun(search)) }
+                        rerunSearch = search
+                        Task { await viewModel.rerun(search) }
                     } label: {
                         SavedSearchRow(search: search)
                     }
@@ -57,8 +61,8 @@ struct SavedSearchesView: View {
         .background(Color.canvas)
         .navigationTitle(Text("Saved searches"))
         .navigationBarTitleDisplayMode(.inline)
-        .navigationDestination(item: $rerunRoute) { route in
-            SearchFlowView(route: route, services: services)
+        .navigationDestination(item: $rerunSearch) { search in
+            SavedSearchResultsView(search: search, viewerID: viewerID, services: services)
         }
         .task { await viewModel.load() }
         .refreshable { await viewModel.load() }
@@ -71,7 +75,7 @@ private struct SavedSearchRow: View {
     var body: some View {
         HStack(spacing: Spacing.sm) {
             VStack(alignment: .leading, spacing: Spacing.xxs) {
-                Text(verbatim: search.query.prefix(1).uppercased() + search.query.dropFirst())
+                Text(verbatim: search.summary)
                     .font(.passdownHeadline)
                     .foregroundStyle(Color.ink)
                 if search.newMatchCount > 0 {
@@ -91,7 +95,7 @@ private struct SavedSearchRow: View {
 @MainActor
 private func previewSaved() -> some View {
     NavigationStack {
-        SavedSearchesView(viewModel: SavedSearchesViewModel(savedSearchService: DummyBackend()), services: AppServices.dummy())
+        SavedSearchesView(viewModel: SavedSearchesViewModel(savedSearchService: DummyBackend()), viewerID: PreviewData.jordan.id, services: AppServices.dummy())
     }
 }
 

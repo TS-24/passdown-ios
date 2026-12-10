@@ -16,7 +16,7 @@ struct DiscoverViewModelTests {
     }
 
     private func makeViewModel(_ service: SpyFeedService) -> DiscoverViewModel {
-        DiscoverViewModel(feedService: service, campusService: MockCampusService(), viewerID: PreviewData.jordan.id, searchDebounce: .milliseconds(50))
+        DiscoverViewModel(feedService: service, campusService: MockCampusService(), savedSearchService: DummyBackend(), viewerID: PreviewData.jordan.id, searchDebounce: .milliseconds(50))
     }
 
     /// "futon" plus Furniture, $40 or less, and Fair go to the feed as one request.
@@ -114,5 +114,21 @@ private actor SpyFeedService: FeedServiceProtocol {
 
     func listing(id: UUID) async throws -> FeedListing {
         throw URLError(.fileDoesNotExist)
+    }
+
+    @MainActor @Test func saveSearchKeepsTheWordsAndFilters() async throws {
+        let backend = DummyBackend()
+        let viewModel = DiscoverViewModel(feedService: backend, campusService: backend, savedSearchService: backend, viewerID: PreviewData.jordan.id)
+        viewModel.searchText = " lamp "
+        viewModel.filters.category = .decor
+        #expect(!viewModel.isCurrentSearchSaved)
+
+        await viewModel.saveSearch()
+
+        #expect(viewModel.isCurrentSearchSaved)
+        let saved = try #require(try await backend.savedSearches().first)
+        #expect(saved.query == "lamp")
+        #expect(saved.filters == FeedFilters(category: .decor))
+        #expect(saved.summary == "Lamp · Decor")
     }
 }

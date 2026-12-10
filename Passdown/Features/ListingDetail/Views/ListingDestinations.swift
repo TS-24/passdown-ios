@@ -62,6 +62,7 @@ private struct RouteDestination: View {
         case .savedSearch:
             SavedSearchesView(
                 viewModel: SavedSearchesViewModel(savedSearchService: services.savedSearches),
+                viewerID: viewer.id,
                 services: services
             )
         }

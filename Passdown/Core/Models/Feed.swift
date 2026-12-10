@@ -1,13 +1,24 @@
 import Foundation
 
 /// Discover's filters. Each is optional, and together they narrow the search text's results.
-struct FeedFilters: Hashable, Sendable {
+struct FeedFilters: Codable, Hashable, Sendable {
     var category: ListingCategory?
     /// Free, or an asking price at or under this many dollars. Zero means free only.
     var maxPrice: Int?
     var condition: ItemCondition?
 
     static let priceChoices = [0, 10, 20, 40, 75, 100]
+
+    enum CodingKeys: String, CodingKey {
+        case category
+        case maxPrice = "max_price"
+        case condition
+    }
+
+    /// "$20 or less", or "Free" for zero, as Discover's price pill says it.
+    static func priceDescription(_ dollars: Int) -> String {
+        dollars == 0 ? String(localized: "Free") : String(localized: "\(dollars.formatted(.dollars)) or less")
+    }
 
     var isEmpty: Bool { activeCount == 0 }
 

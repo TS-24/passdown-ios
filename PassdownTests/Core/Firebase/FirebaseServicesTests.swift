@@ -460,6 +460,27 @@ struct FirebaseServicesTests {
         return draft.listingID
     }
 
+    /// Ben saves a search; Ava's matching listing counts as new the next time he opens Saved searches.
+    @Test func savedSearchCountsNewMatchingListings() async throws {
+        let ben = try await signUpStudentWithEmail(firstName: "Ben")
+        let word = "lamp\(UUID().uuidString.prefix(6).lowercased())"
+        let services = AppServices.live(firebase: backend)
+        let saved = try await services.savedSearches.saveSearch(FeedRequest(filters: FeedFilters(category: .decor), query: word))
+        _ = try await signUpStudent(firstName: "Ava")
+        _ = try await backend.listing.createListing(makeDraft(title: "Desk \(word)", category: .decor))
+        _ = try await backend.listing.createListing(makeDraft(title: "Kettle \(word)", category: .appliances))
+        try await signIn(ben.email)
+
+        let searches = try await services.savedSearches.savedSearches()
+
+        #expect(searches.map(\.id) == [saved.id])
+        #expect(searches.first?.newMatchCount == 1)
+        try await services.savedSearches.markSeen(id: saved.id)
+        #expect(try await services.savedSearches.savedSearches().first?.newMatchCount == 0)
+        try await services.savedSearches.deleteSavedSearch(id: saved.id)
+        #expect(try await services.savedSearches.savedSearches().isEmpty)
+    }
+
     /// App IDs are hashes of Firebase uids, so only people the app has already loaded can be looked up.
     @Test func unseenPersonIsMissing() async throws {
         _ = try await signUpStudent(firstName: "Dee")
