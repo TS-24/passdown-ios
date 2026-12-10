@@ -27,6 +27,8 @@ final class OnboardingViewModel: ObservableObject {
     @Published private(set) var isLoading = false
     @Published private(set) var verificationSentAt: Date?
     @Published private(set) var profile: Profile?
+    /// Where the last reset link went, if that email has an account.
+    @Published private(set) var passwordResetEmail: String?
 
     private let authService: AuthServiceProtocol
     private let profileService: ProfileServiceProtocol
@@ -84,6 +86,18 @@ final class OnboardingViewModel: ObservableObject {
         guard let result = await perform({ try await self.authService.signIn(email: self.normalizedEmail, password: self.password) }) else { return }
         if result == .needsEmailVerification { verificationSentAt = now() }
         show(result)
+    }
+
+    var canSendPasswordReset: Bool {
+        isEmailValid && !isLoading
+    }
+
+    func sendPasswordReset() async {
+        guard canSendPasswordReset else { return }
+        let email = normalizedEmail
+        passwordResetEmail = nil
+        guard await perform({ try await self.authService.sendPasswordReset(email: email) }) != nil else { return }
+        passwordResetEmail = email
     }
 
     func checkVerification() async {

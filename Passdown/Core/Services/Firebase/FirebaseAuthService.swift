@@ -29,6 +29,17 @@ struct FirebaseAuthService: AuthServiceProtocol, @unchecked Sendable {
         }
     }
 
+    func sendPasswordReset(email: String) async throws {
+        do {
+            try await auth.sendPasswordReset(withEmail: email)
+        } catch let error as NSError where error.domain == AuthErrorDomain && error.code == AuthErrorCode.userNotFound.rawValue {
+            // Reported as sent, the same as for a real account.
+            Logger.auth.info("Password reset asked for an email with no account")
+        } catch {
+            throw Self.mapped(error)
+        }
+    }
+
     func checkEmailVerification() async throws -> SignInResult {
         guard let user = auth.currentUser else { throw FirebaseServiceError.notSignedIn }
         do {

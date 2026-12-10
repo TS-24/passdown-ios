@@ -30,6 +30,38 @@ struct OnboardingViewModelTests {
         return viewModel
     }
 
+    @Test func passwordResetGoesToTheTypedEmail() async {
+        let authService = MockAuthService()
+        let viewModel = makeFilledInViewModel(authService: authService)
+
+        await viewModel.sendPasswordReset()
+
+        #expect(await authService.passwordResetEmails == ["ava@northlake.edu"])
+        #expect(viewModel.passwordResetEmail == "ava@northlake.edu")
+        #expect(viewModel.error == nil)
+    }
+
+    @Test func passwordResetWaitsForAnEmail() async {
+        let authService = MockAuthService()
+        let viewModel = makeViewModel(authService: authService)
+        viewModel.email = "ava@"
+
+        await viewModel.sendPasswordReset()
+
+        #expect(!viewModel.canSendPasswordReset)
+        #expect(await authService.passwordResetEmails.isEmpty)
+        #expect(viewModel.passwordResetEmail == nil)
+    }
+
+    @Test func passwordResetFailureShowsTheError() async {
+        let viewModel = makeFilledInViewModel(authService: MockAuthService(passwordResetError: .network))
+
+        await viewModel.sendPasswordReset()
+
+        #expect(viewModel.error == .network)
+        #expect(viewModel.passwordResetEmail == nil)
+    }
+
     @Test func startAsksHowYouWillJoin() {
         let viewModel = makeViewModel()
 

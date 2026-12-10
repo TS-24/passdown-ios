@@ -41,6 +41,9 @@ protocol AuthServiceProtocol: Sendable {
     /// unconfirmed account is sent a verification link.
     func signIn(email: String, password: String) async throws -> SignInResult
     func resendVerificationEmail() async throws
+    /// Emails a reset link when the address has an account, and finishes the same way when it
+    /// doesn't, so the sign-in screen never reveals which emails have accounts.
+    func sendPasswordReset(email: String) async throws
     /// Whether the signed-in student has tapped the link yet.
     func checkEmailVerification() async throws -> SignInResult
     /// Nil until the email is confirmed, so an unconfirmed account starts over at Welcome.

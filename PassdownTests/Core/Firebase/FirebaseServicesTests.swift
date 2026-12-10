@@ -460,6 +460,19 @@ struct FirebaseServicesTests {
         return draft.listingID
     }
 
+    /// The reply is the same whether or not the email has an account, so the screen can't be used to find out.
+    @Test func passwordResetEmailsOnlyExistingAccounts() async throws {
+        let email = try await signUpConfirmedStudent()
+        try await backend.auth.signOut()
+        let stranger = newCampusEmail()
+
+        try await backend.auth.sendPasswordReset(email: email)
+        try await backend.auth.sendPasswordReset(email: stranger)
+
+        #expect(try await AuthEmulator.passwordResetLinks(sentTo: email).count == 1)
+        #expect(try await AuthEmulator.passwordResetLinks(sentTo: stranger).isEmpty)
+    }
+
     /// Ben saves a search; Ava's matching listing counts as new the next time he opens Saved searches.
     @Test func savedSearchCountsNewMatchingListings() async throws {
         let ben = try await signUpStudentWithEmail(firstName: "Ben")
