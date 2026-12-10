@@ -36,9 +36,19 @@ describe('uploading a photo', () => {
     await assertFails(uploadAsJordan({ caption: 'Cold' }));
   });
 
-  test('photos cannot be changed or deleted', async () => {
+  test('photos cannot be changed', async () => {
     await assertFails(updateDoc(doc(jordan(), 'photos', ids.fridgePhoto), { data: jpegBytes(10) }));
-    await assertFails(deleteDoc(doc(jordan(), 'photos', ids.fridgePhoto)));
+  });
+});
+
+describe('deleting photos', () => {
+  test('only the owner deletes a photo', async () => {
+    await assertFails(deleteDoc(doc(marcus(), 'photos', ids.draftPhoto)));
+    await assertSucceeds(deleteDoc(doc(jordan(), 'photos', ids.draftPhoto)));
+  });
+
+  test('deleting a photo that is already gone is not an error', async () => {
+    await assertSucceeds(deleteDoc(doc(jordan(), 'photos', 'photo-never-uploaded')));
   });
 });
 

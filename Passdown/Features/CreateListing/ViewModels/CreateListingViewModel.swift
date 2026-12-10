@@ -20,6 +20,8 @@ final class CreateListingViewModel: ObservableObject {
     @Published private(set) var photoURLs: [String: URL] = [:]
 
     let isEditing: Bool
+    /// The edited listing's photos, which stay until the edit saves without them.
+    private let savedPhotoPaths: Set<String>
     private let ownerID: UUID
     private let listingService: ListingServiceProtocol
     private let campusService: CampusServiceProtocol
@@ -38,6 +40,7 @@ final class CreateListingViewModel: ObservableObject {
     ) {
         self.ownerID = ownerID
         self.isEditing = listing != nil
+        savedPhotoPaths = Set(listing?.photos.map(\.storagePath) ?? [])
         self.listingService = listingService
         self.campusService = campusService
         self.imageProcessor = imageProcessor
@@ -128,7 +131,10 @@ final class CreateListingViewModel: ObservableObject {
     }
 
     func removePhoto(id: DraftPhoto.ID) {
-        draft.photos.removeAll { $0.id == id }
+        guard let index = draft.photos.firstIndex(where: { $0.id == id }) else { return }
+        if let path = draft.photos.remove(at: index).uploadedPath {
+            draft.removedPhotoPaths = (draft.removedPhotoPaths ?? []) + [path]
+        }
     }
 
     /// Photos already on an edited listing have no bytes on device, so their thumbnails load from the server.
@@ -178,8 +184,11 @@ final class CreateListingViewModel: ObservableObject {
         draftStore.save(draft, ownerID: ownerID)
     }
 
-    func discardDraft() {
-        draftStore.delete(ownerID: ownerID)
+    /// Throws away a new listing's draft, or an edit's unsaved changes, with the uploads no listing uses.
+    func discard() async {
+        if !isEditing { draftStore.delete(ownerID: ownerID) }
+        let uploads = draft.photos.compactMap(\.uploadedPath) + (draft.removedPhotoPaths ?? [])
+        await deletePhotos(uploads.filter { !savedPhotoPaths.contains($0) })
     }
 
     func publish() async {
@@ -193,6 +202,7 @@ final class CreateListingViewModel: ObservableObject {
                 ? try await listingService.updateListing(draft)
                 : try await listingService.createListing(draft)
             if !isEditing { draftStore.delete(ownerID: ownerID) }
+            await deletePhotos(draft.removedPhotoPaths ?? [])
         } catch {
             Logger.network.error("Publishing a listing failed: \(error.localizedDescription, privacy: .private)")
             self.error = .publishFailed
@@ -219,6 +229,16 @@ final class CreateListingViewModel: ObservableObject {
             }
         }
         return true
+    }
+
+    /// After the listing or draft is settled, so a failure here only leaves an unused photo behind.
+    private func deletePhotos(_ paths: [String]) async {
+        guard !paths.isEmpty else { return }
+        do {
+            try await listingService.deletePhotos(paths: paths)
+        } catch {
+            Logger.network.error("Deleting unused photos failed: \(error.localizedDescription, privacy: .private)")
+        }
     }
 
     private func applyDefaultDeadlines() {

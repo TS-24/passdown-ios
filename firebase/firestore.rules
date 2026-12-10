@@ -216,6 +216,9 @@ service cloud.firestore {
         && request.resource.data.data is bytes
         && request.resource.data.data.size() <= 1000000
         && request.resource.data.created_at == request.time;
+
+      // The owner deletes photos no listing uses. One already gone counts as deleted, so a retry succeeds.
+      allow delete: if signedIn() && (resource == null || resource.data.owner_id == request.auth.uid);
     }
 
     function ownActiveItem(itemID) {

@@ -54,6 +54,15 @@ struct FirebaseListingService: ListingServiceProtocol, @unchecked Sendable {
         return document.path
     }
 
+    func deletePhotos(paths: [String]) async throws {
+        let batch = firestore.batch()
+        // Paths come from the draft on this device, so only ever delete from the photos collection.
+        for photoID in paths.compactMap(Self.photoID(inPath:)) {
+            batch.deleteDocument(firestore.collection("photos").document(photoID))
+        }
+        try await batch.commit()
+    }
+
     /// Downloads each photo once into Caches and returns file URLs, which `AsyncImage` loads like any other.
     /// Photos that fail to load are left out, so the rest still show.
     func photoURLs(for storagePaths: [String]) async throws -> [String: URL] {
@@ -71,9 +80,8 @@ struct FirebaseListingService: ListingServiceProtocol, @unchecked Sendable {
 
     private func cachedPhoto(at path: String) async -> URL? {
         // Paths come from listing documents, so only ever read from the photos collection.
-        let components = path.split(separator: "/")
-        guard components.count == 2, components[0] == "photos" else { return nil }
-        let file = Self.photoCacheDirectory.appending(path: "\(components[1]).jpg")
+        guard let photoID = Self.photoID(inPath: path) else { return nil }
+        let file = Self.photoCacheDirectory.appending(path: "\(photoID).jpg")
         if FileManager.default.fileExists(atPath: file.path()) { return file }
         do {
             guard let data = try await firestore.document(path).getDocument().get("data") as? Data else {
@@ -86,6 +94,12 @@ struct FirebaseListingService: ListingServiceProtocol, @unchecked Sendable {
             Logger.network.error("Loading a listing photo failed: \(error.localizedDescription, privacy: .private)")
             return nil
         }
+    }
+
+    private static func photoID(inPath path: String) -> String? {
+        let components = path.split(separator: "/")
+        guard components.count == 2, components[0] == "photos" else { return nil }
+        return String(components[1])
     }
 
     private func signedInUID() throws -> String {

@@ -259,4 +259,63 @@ struct CreateListingViewModelTests {
 
         #expect(viewModel.campusTimeZoneLabel == "ET")
     }
+
+    @Test func discardingANewDraftDeletesEveryUpload() async throws {
+        let listingService = MockListingService(createError: URLError(.timedOut))
+        let viewModel = makeViewModel(listingService: listingService)
+        completeFreeDraft(viewModel)
+        viewModel.addPhotos([Data([2]), Data([3])])
+        await viewModel.publish()
+        let uploaded = viewModel.draft.photos.compactMap(\.uploadedPath)
+        viewModel.removePhoto(id: viewModel.draft.photos[1].id)
+
+        await viewModel.discard()
+
+        #expect(uploaded.count == 3)
+        #expect(Set(await listingService.deletedPhotoPaths) == Set(uploaded))
+        #expect(draftStore.saved == nil)
+    }
+
+    @Test func savingAnEditDeletesOnlyTheRemovedPhoto() async throws {
+        let listingService = MockListingService()
+        let viewModel = makeEditingViewModel(listingService: listingService)
+
+        viewModel.removePhoto(id: viewModel.draft.photos[0].id)
+        await viewModel.publish()
+
+        #expect(viewModel.publishedListing != nil)
+        #expect(await listingService.deletedPhotoPaths == ["photos/kept-0"])
+    }
+
+    @Test func closingAnEditKeepsTheListingsPhotos() async throws {
+        let listingService = MockListingService()
+        let viewModel = makeEditingViewModel(listingService: listingService)
+
+        viewModel.removePhoto(id: viewModel.draft.photos[0].id)
+        await viewModel.discard()
+
+        #expect(await listingService.deletedPhotoPaths.isEmpty)
+    }
+
+    /// An active free listing with two photos, still within its pickup window at the test's clock.
+    private func makeEditingViewModel(listingService: MockListingService) -> CreateListingViewModel {
+        var listing = Listing(draft: ListingDraft(), ownerID: PreviewData.jordanID)
+        listing.photos = [ListingPhoto(storagePath: "photos/kept-0", position: 0), ListingPhoto(storagePath: "photos/kept-1", position: 1)]
+        let viewModel = CreateListingViewModel(
+            ownerID: PreviewData.jordanID,
+            editing: listing,
+            listingService: listingService,
+            campusService: MockCampusService(),
+            imageProcessor: PassthroughImageProcessor(),
+            draftStore: draftStore,
+            now: { Date(timeIntervalSince1970: 1_800_000_000) }
+        )
+        viewModel.draft.title = "Stackable storage bins"
+        viewModel.draft.category = .storage
+        viewModel.draft.pickupAreaID = PreviewData.westDorms.id
+        viewModel.draft.condition = .likeNew
+        viewModel.toggle(.free)
+        viewModel.draft.availableUntil = Date(timeIntervalSince1970: 1_800_000_000 + 86_400)
+        return viewModel
+    }
 }

@@ -4,6 +4,7 @@ import Foundation
 actor MockListingService: ListingServiceProtocol {
     private(set) var listings: [Listing]
     private(set) var uploadCount = 0
+    private(set) var deletedPhotoPaths: [String] = []
     /// Uploaded photos are written to temporary files so dummy-data mode can show them.
     private var uploadedPhotoFiles: [String: URL] = [:]
     private var uploadError: Error?
@@ -50,6 +51,11 @@ actor MockListingService: ListingServiceProtocol {
 
     func photoURLs(for storagePaths: [String]) async throws -> [String: URL] {
         uploadedPhotoFiles.filter { storagePaths.contains($0.key) }
+    }
+
+    func deletePhotos(paths: [String]) async throws {
+        deletedPhotoPaths += paths
+        for path in paths { uploadedPhotoFiles[path] = nil }
     }
 }
 

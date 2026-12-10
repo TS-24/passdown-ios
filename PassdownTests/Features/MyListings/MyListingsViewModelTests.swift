@@ -85,4 +85,5 @@ private struct FailingListingService: ListingServiceProtocol {
     func myListings() async throws -> [Listing] { throw URLError(.notConnectedToInternet) }
     func uploadPhoto(_ data: Data, listingID: UUID) async throws -> String { throw URLError(.notConnectedToInternet) }
     func photoURLs(for storagePaths: [String]) async throws -> [String: URL] { throw URLError(.notConnectedToInternet) }
+    func deletePhotos(paths: [String]) async throws { throw URLError(.notConnectedToInternet) }
 }
