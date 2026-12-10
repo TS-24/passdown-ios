@@ -1,7 +1,7 @@
 // Campus email rules at sign-up, campus-scoped reads, and display-only profile edits.
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { assertFails, assertSucceeds } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc, updateDoc } from 'firebase/firestore';
+import { deleteField, doc, getDoc, serverTimestamp, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
 import { ids, profile, seed, setUpEnvironment, signedIn } from './fixtures.js';
 
 let testEnv;
@@ -92,5 +92,36 @@ describe('editing profiles', () => {
     const db = signedIn(testEnv, ids.jordan, 'jordan@northlake.edu');
     await assertFails(updateDoc(doc(db, 'profiles', ids.jordan), { verification: 'community' }));
     await assertFails(updateDoc(doc(db, 'profiles', ids.jordan), { campus_id: ids.southport }));
+  });
+});
+
+describe('deleting an account', () => {
+  const jordan = () => signedIn(testEnv, ids.jordan, 'jordan@northlake.edu');
+  const anonymized = (overrides = {}) => ({
+    first_name: 'Former', last_initial: 'M', class_year: null, deleted_at: serverTimestamp(), ...overrides,
+  });
+
+  test('the owner clears their name and class year and marks the profile deleted', async () => {
+    await assertSucceeds(updateDoc(doc(jordan(), 'profiles', ids.jordan), anonymized()));
+  });
+
+  test('a deleted profile keeps no name or class year', async () => {
+    await assertFails(updateDoc(doc(jordan(), 'profiles', ids.jordan), anonymized({ first_name: 'Jordan' })));
+    await assertFails(updateDoc(doc(jordan(), 'profiles', ids.jordan), anonymized({ class_year: 2027 })));
+  });
+
+  test('the deletion time is the server time', async () => {
+    await assertFails(updateDoc(doc(jordan(), 'profiles', ids.jordan), anonymized({ deleted_at: Timestamp.fromDate(new Date('2020-01-01')) })));
+  });
+
+  test('a deleted profile stays deleted', async () => {
+    await assertSucceeds(updateDoc(doc(jordan(), 'profiles', ids.jordan), anonymized()));
+    await assertFails(updateDoc(doc(jordan(), 'profiles', ids.jordan), { first_name: 'Jordan' }));
+    await assertFails(updateDoc(doc(jordan(), 'profiles', ids.jordan), { deleted_at: deleteField() }));
+    await assertFails(updateDoc(doc(jordan(), 'profiles', ids.jordan), anonymized()));
+  });
+
+  test("nobody deletes someone else's profile", async () => {
+    await assertFails(updateDoc(doc(jordan(), 'profiles', ids.marcus), anonymized()));
   });
 });

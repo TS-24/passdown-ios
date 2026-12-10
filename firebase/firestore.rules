@@ -152,9 +152,21 @@ service cloud.firestore {
 
       allow update: if signedIn()
         && request.auth.uid == userID
+        && !('deleted_at' in resource.data)
         && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['first_name', 'last_initial', 'class_year'])
         && validDisplayFields(request.resource.data);
+
+      // Deleting the account: the name and class year go for good, and the app deletes the sign-in next.
+      allow update: if signedIn()
+        && request.auth.uid == userID
+        && !('deleted_at' in resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys()
+            .hasOnly(['first_name', 'last_initial', 'class_year', 'deleted_at'])
+        && request.resource.data.deleted_at == request.time
+        && request.resource.data.first_name == 'Former'
+        && request.resource.data.last_initial == 'M'
+        && request.resource.data.get('class_year', null) == null;
     }
 
     // Codes are random, about 50 bits, so anyone may look one up by its exact code: the invitee does
