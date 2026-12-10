@@ -172,15 +172,15 @@ extension DummySeed {
             let day: TimeInterval = 86_400
             return [
                 listing(binsID, Cast.chris, "Set of 3 storage bins", "Three stackable bins. Need them gone before checkout tonight.",
-                        .storage, .good, [.free], area: PreviewData.westDorms, until: now + 6 * hour, created: now - 0.75 * hour, photo: Photos.bins),
+                        .storage, .good, [.free], area: PreviewData.westDorms, until: now + 6 * hour, created: now - 0.75 * hour, photos: [Photos.bins]),
                 listing(chairID, Cast.ella, "Rolling desk chair", "Comfortable and rolls smoothly. Pickup by noon Saturday.",
-                        .furniture, .good, [.sell], price: 15, area: eastQuad, until: now + 2 * day, created: now - 3 * hour, photo: Photos.chair),
+                        .furniture, .good, [.sell], price: 15, area: eastQuad, until: now + 2 * day, created: now - 3 * hour, photos: [Photos.chair, Photos.room]),
                 listing(lampID, Cast.marcus, "Adjustable desk lamp", "Warm LED, three brightness levels. Clamp or stand base.",
-                        .decor, .good, [.trade], area: PreviewData.northCampus, until: now + 2 * day, created: now - 1 * hour, photo: Photos.lamp),
+                        .decor, .good, [.trade], area: PreviewData.northCampus, until: now + 2 * day, created: now - 1 * hour, photos: [Photos.lamp]),
                 listing(ottomanID, Cast.sam, "Storage ottoman", "Folding ottoman that doubles as a bin. Navy fabric, no stains.",
                         .furniture, .likeNew, [.trade], area: PreviewData.westDorms, until: now + 5 * day, created: now - 5 * hour),
                 listing(rugID, Cast.priya, "Area rug, 5x8", "Soft grey rug, vacuumed and rolled. Fits a double room.",
-                        .decor, .good, [.free, .trade], area: studentUnion, until: now + 4 * day, created: now - 26 * hour, photo: Photos.room),
+                        .decor, .good, [.free, .trade], area: studentUnion, until: now + 4 * day, created: now - 26 * hour, photos: [Photos.room]),
                 listing(smallFridgeID, Cast.noah, "Mini fridge, 1.7 cu ft", "Small but cold. Fits under a desk.",
                         .appliances, .fair, [.sell, .trade], price: 20, area: PreviewData.northCampus, until: now + 3 * day, created: now - 30 * hour),
                 listing(bookshelfID, Cast.ella, "Bookshelf, 4 shelves", "Sturdy, easy to take apart. White laminate.",
@@ -206,13 +206,13 @@ extension DummySeed {
             _ id: UUID, _ owner: Profile, _ title: String, _ description: String,
             _ category: ListingCategory, _ condition: ItemCondition, _ options: [ExchangeOption],
             price: Int? = nil, bidDeadline: Date? = nil, area: CampusArea, until: Date, created: Date,
-            photo: String? = nil, status: ListingStatus = .active
+            photos: [String] = [], status: ListingStatus = .active
         ) -> Listing {
             Listing(
                 id: id, ownerID: owner.id, campusID: PreviewData.campusID, title: title, description: description,
                 category: category, condition: condition, options: options, priceDollars: price, bidDeadline: bidDeadline,
                 availableUntil: until, pickupAreaID: area.id, visibility: .campusOnly, status: status, createdAt: created,
-                photos: photo.map { [ListingPhoto(storagePath: $0, position: 0)] } ?? []
+                photos: photos.enumerated().map { ListingPhoto(storagePath: $1, position: $0) }
             )
         }
     }

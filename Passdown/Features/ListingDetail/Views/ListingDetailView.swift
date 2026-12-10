@@ -94,14 +94,29 @@ private enum ListingDetailAction {
     case edit, visibility, tradeMatches, withdraw
 }
 
+/// Swipes through every photo; tapping one opens them full screen.
 private struct ListingHeroPhoto: View {
     @ObservedObject var viewModel: ListingDetailViewModel
+    @State private var selectedPhoto = 0
+    @State private var isShowingGallery = false
 
     private static let heroAspectRatio: CGFloat = 4.0 / 3.0
 
     var body: some View {
-        ListingThumbnail(url: viewModel.item.coverPhotoURL, category: viewModel.listing.category, tint: viewModel.listing.sortedOptions.first ?? .free, cornerRadius: 0)
+        photos
             .aspectRatio(Self.heroAspectRatio, contentMode: .fit)
+            .overlay(alignment: .topTrailing) {
+                if viewModel.photoURLs.count > 1 {
+                    Text("\(selectedPhoto + 1) of \(viewModel.photoURLs.count)")
+                        .font(.passdownSubheadlineEmphasized)
+                        .foregroundStyle(Color.ink)
+                        .padding(.horizontal, Spacing.sm)
+                        .padding(.vertical, Spacing.xs)
+                        .background(Color.surface, in: Capsule())
+                        .padding(Spacing.md)
+                        .accessibilityHidden(true)
+                }
+            }
             .overlay(alignment: .bottomLeading) {
                 Label {
                     Text(verbatim: viewModel.deadlineFormatter.availability(until: viewModel.listing.availableUntil, now: viewModel.currentDate))
@@ -115,6 +130,30 @@ private struct ListingHeroPhoto: View {
                 .background(Color.surface, in: Capsule())
                 .padding(Spacing.md)
             }
+            .fullScreenCover(isPresented: $isShowingGallery) {
+                PhotoGalleryView(urls: viewModel.photoURLs, selection: $selectedPhoto)
+            }
+    }
+
+    @ViewBuilder
+    private var photos: some View {
+        let tint = viewModel.listing.sortedOptions.first ?? .free
+        if viewModel.photoURLs.isEmpty {
+            ListingThumbnail(url: nil, category: viewModel.listing.category, tint: tint, cornerRadius: 0)
+        } else {
+            TabView(selection: $selectedPhoto) {
+                ForEach(viewModel.photoURLs.indices, id: \.self) { index in
+                    Button { isShowingGallery = true } label: {
+                        ListingThumbnail(url: viewModel.photoURLs[index], category: viewModel.listing.category, tint: tint, cornerRadius: 0)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(Text("Photo \(index + 1) of \(viewModel.photoURLs.count)"))
+                    .accessibilityHint(Text("Opens the photos full screen"))
+                    .tag(index)
+                }
+            }
+            .tabViewStyle(.page(indexDisplayMode: .never))
+        }
     }
 }
 
@@ -302,7 +341,8 @@ private func previewDetail(_ listing: Listing, seller: Profile, viewer: Profile 
                 campus: DummySeed.campus,
                 feedService: backend,
                 offerService: backend,
-                campusService: backend
+                campusService: backend,
+                listingService: backend
             ),
             services: AppServices.dummy()
         )
