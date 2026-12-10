@@ -28,8 +28,6 @@ actor DummyBackend {
     var messageListeners: [UUID: [UUID: AsyncThrowingStream<Message, Error>.Continuation]] = [:]
     /// Chats where the other person has already sent their one canned reply this launch.
     var repliedChatIDs: Set<UUID> = []
-    var meetupSpots: [MeetupSpot]
-    var meetups: [Meetup] = []
     var ratings: [Rating]
     var reports: [ReportDraft] = []
     /// Blocker to blocked. A block hides both people from each other everywhere.
@@ -51,7 +49,6 @@ actor DummyBackend {
         photoURLs = seed.photoURLs
         offers = seed.offers
         chats = seed.chats
-        meetupSpots = seed.meetupSpots
         ratings = seed.ratings
         priorExchangeCounts = seed.priorExchangeCounts
         savedSearches = seed.savedSearches

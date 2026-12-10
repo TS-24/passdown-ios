@@ -13,6 +13,7 @@ struct FirebaseOfferService: OfferServiceProtocol, @unchecked Sendable {
     let listings: FirebaseListingService
     let feed: FirebaseFeedService
     let publicProfiles: FirebasePublicProfileService
+    let blocks: FirebaseBlockList
 
     /// Passed Down leaves the chat open a week for loose ends.
     private static let chatReadOnlyDelay: TimeInterval = 7 * 86_400
@@ -222,10 +223,13 @@ struct FirebaseOfferService: OfferServiceProtocol, @unchecked Sendable {
         return OfferSummary(offer: offer, listing: feedListing, bidder: UserSummary(bidder), items: offeredItems)
     }
 
-    /// Newest first. Sorted here so the queries need no composite index.
+    /// Newest first, leaving out anyone blocked either way. Sorted here so the queries need no composite index.
     private func summaries(of query: Query) async throws -> [OfferSummary] {
+        let blocked = try await blocks.blockedUIDs()
         var summaries: [OfferSummary] = []
         for document in try await query.getDocuments().documents {
+            let parties = ["seller_id", "bidder_id"].compactMap { document.get($0) as? String }
+            guard blocked.isDisjoint(with: parties) else { continue }
             if let summary = try await summary(of: document) { summaries.append(summary) }
         }
         return summaries.sorted { $0.offer.createdAt > $1.offer.createdAt }

@@ -41,10 +41,6 @@ struct BackendNotBuiltService: FeedServiceProtocol, PublicProfileServiceProtocol
     func refreshIdentityStatus() async throws -> Profile { throw BackendError.notBuiltYet }
     func setVisibility(_ visibility: ListingVisibility, listingID: UUID) async throws -> Listing { throw BackendError.notBuiltYet }
 
-    func meetupSpots() async throws -> [MeetupSpot] { throw BackendError.notBuiltYet }
-    func meetup(chatID: UUID) async throws -> Meetup? { throw BackendError.notBuiltYet }
-    func proposeMeetup(chatID: UUID, spotID: UUID, at time: Date) async throws -> Meetup { throw BackendError.notBuiltYet }
-    func respondToMeetup(id: UUID, confirm: Bool) async throws -> Meetup { throw BackendError.notBuiltYet }
     func unratedExchanges() async throws -> [OfferSummary] { throw BackendError.notBuiltYet }
     func rate(offerID: UUID, stars: Int, feedback: String) async throws -> PublicProfile { throw BackendError.notBuiltYet }
     func report(_ report: ReportDraft) async throws { throw BackendError.notBuiltYet }

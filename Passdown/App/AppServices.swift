@@ -75,7 +75,7 @@ struct AppServices: Sendable {
             offers: firebase.offers,
             chats: firebase.chats,
             community: notBuilt,
-            safety: notBuilt,
+            safety: firebase.safety,
             search: notBuilt,
             savedSearches: notBuilt,
             isAISearchAvailable: false

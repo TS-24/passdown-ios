@@ -97,6 +97,16 @@ struct DummyBackendSafetyTests {
         }
     }
 
+    /// Live mode can't read an exchange with someone blocked, so neither mode asks to rate one.
+    @Test func blockedPeopleLeaveTheExchangesToRate() async throws {
+        let backend = DummyBackend()
+        #expect(try await backend.unratedExchanges().map(\.id) == [DummySeed.Offers.noahBuysTextbook])
+
+        try await backend.report(ReportDraft(targetUserID: DummySeed.Cast.noah.id, reason: .harassment, alsoBlock: true))
+
+        #expect(try await backend.unratedExchanges().isEmpty)
+    }
+
     @Test func blockedCannotSendMessage() async throws {
         let backend = DummyBackend()
         try await backend.report(ReportDraft(targetUserID: DummySeed.Cast.marcus.id, reason: .harassment, alsoBlock: true))
@@ -114,18 +124,6 @@ struct DummyBackendSafetyTests {
         try await backend.report(ReportDraft(targetUserID: DummySeed.Cast.noah.id, reason: .somethingElse, details: "Rude", alsoBlock: false))
 
         #expect(await backend.reports.count == 1)
-    }
-
-    @Test func otherPartyConfirmsMeetup() async throws {
-        let backend = DummyBackend()
-        let proposed = try await backend.proposeMeetup(chatID: DummySeed.Chats.deskChatID, spotID: DummySeed.Safety.studentUnionLobbyID, at: .now.addingTimeInterval(3_600))
-        #expect(proposed.status == .proposed)
-
-        try await signIn(backend, as: "chris")
-        let confirmed = try await backend.respondToMeetup(id: proposed.id, confirm: true)
-
-        #expect(confirmed.status == .confirmed)
-        #expect(try await backend.meetup(chatID: DummySeed.Chats.deskChatID)?.status == .confirmed)
     }
 }
 
