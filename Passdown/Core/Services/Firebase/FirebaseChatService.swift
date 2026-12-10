@@ -9,14 +9,18 @@ struct FirebaseChatService: ChatServiceProtocol, @unchecked Sendable {
     let firestore: Firestore
     let profiles: FirebaseProfileService
     let offers: FirebaseOfferService
+    let blocks: FirebaseBlockList
 
+    /// Leaves out chats with anyone blocked either way, whose offers the rules no longer let me read.
     func chats() async throws -> [ChatSummary] {
+        let blocked = try await blocks.blockedUIDs()
         let snapshot = try await firestore.collection("chats")
             .whereField("participant_ids", arrayContains: signedInUID())
             .order(by: "updated_at", descending: true)
             .getDocuments()
         var chats: [ChatSummary] = []
         for document in snapshot.documents {
+            guard blocked.isDisjoint(with: document.get("participant_ids") as? [String] ?? []) else { continue }
             chats.append(try await summary(of: document))
         }
         return chats

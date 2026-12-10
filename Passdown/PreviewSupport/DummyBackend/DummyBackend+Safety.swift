@@ -6,6 +6,7 @@ extension DummyBackend: SafetyServiceProtocol {
         let rater = try requireCurrentUser()
         return try offers
             .filter { isCompletedExchange($0) && isParticipant(rater.id, in: $0) }
+            .filter { offer in !isBlocked(offer.bidderID) && !isBlocked(listings.first { $0.id == offer.listingID }?.ownerID ?? offer.bidderID) }
             .filter { offer in !ratings.contains { $0.offerID == offer.id && $0.raterID == rater.id } }
             .map(offerSummary)
     }

@@ -97,6 +97,16 @@ struct DummyBackendSafetyTests {
         }
     }
 
+    /// Live mode can't read an exchange with someone blocked, so neither mode asks to rate one.
+    @Test func blockedPeopleLeaveTheExchangesToRate() async throws {
+        let backend = DummyBackend()
+        #expect(try await backend.unratedExchanges().map(\.id) == [DummySeed.Offers.noahBuysTextbook])
+
+        try await backend.report(ReportDraft(targetUserID: DummySeed.Cast.noah.id, reason: .harassment, alsoBlock: true))
+
+        #expect(try await backend.unratedExchanges().isEmpty)
+    }
+
     @Test func blockedCannotSendMessage() async throws {
         let backend = DummyBackend()
         try await backend.report(ReportDraft(targetUserID: DummySeed.Cast.marcus.id, reason: .harassment, alsoBlock: true))

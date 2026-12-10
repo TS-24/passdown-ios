@@ -23,6 +23,7 @@ struct FirebaseBackend: Sendable {
     let publicProfiles: FirebasePublicProfileService
     let offers: FirebaseOfferService
     let chats: FirebaseChatService
+    let safety: FirebaseSafetyService
 
     init(app: FirebaseApp) {
         let auth = Auth.auth(app: app)
@@ -31,12 +32,18 @@ struct FirebaseBackend: Sendable {
         profile = FirebaseProfileService(auth: auth, firestore: firestore, campuses: campus)
         self.auth = FirebaseAuthService(auth: auth, campuses: campus, profiles: profile)
         listing = FirebaseListingService(auth: auth, firestore: firestore)
-        feed = FirebaseFeedService(firestore: firestore, campuses: campus, profiles: profile, listings: listing)
+        let blocks = FirebaseBlockList(auth: auth, firestore: firestore)
+        feed = FirebaseFeedService(firestore: firestore, campuses: campus, profiles: profile, listings: listing, blocks: blocks)
         publicProfiles = FirebasePublicProfileService(firestore: firestore, campuses: campus, profiles: profile)
         offers = FirebaseOfferService(
-            auth: auth, firestore: firestore, profiles: profile, listings: listing, feed: feed, publicProfiles: publicProfiles
+            auth: auth, firestore: firestore, profiles: profile, listings: listing, feed: feed, publicProfiles: publicProfiles,
+            blocks: blocks
         )
-        chats = FirebaseChatService(auth: auth, firestore: firestore, profiles: profile, offers: offers)
+        chats = FirebaseChatService(auth: auth, firestore: firestore, profiles: profile, offers: offers, blocks: blocks)
+        safety = FirebaseSafetyService(
+            auth: auth, firestore: firestore, campuses: campus, profiles: profile, publicProfiles: publicProfiles, offers: offers,
+            blocks: blocks
+        )
     }
 
     /// The live project, configured from GoogleService-Info.plist.

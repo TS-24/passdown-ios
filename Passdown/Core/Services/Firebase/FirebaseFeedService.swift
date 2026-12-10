@@ -8,11 +8,14 @@ struct FirebaseFeedService: FeedServiceProtocol, @unchecked Sendable {
     let campuses: FirebaseCampusService
     let profiles: FirebaseProfileService
     let listings: FirebaseListingService
+    let blocks: FirebaseBlockList
 
     /// Firestore can't search text or combine these filters with the newest-first order, so each
     /// batch is filtered on device and more are fetched until the page is full.
     func feed(_ request: FeedRequest) async throws -> FeedPage {
-        let campusID = try await campuses.campusID()
+        async let myCampusID = campuses.campusID()
+        async let blockedUIDs = blocks.blockedUIDs()
+        let (campusID, blocked) = try await (myCampusID, blockedUIDs)
         let now = Date.now
         var matching: [ListingDocument] = []
         var cursor = request.cursor
@@ -21,7 +24,7 @@ struct FirebaseFeedService: FeedServiceProtocol, @unchecked Sendable {
             let batch = try await activeListings(campusID: campusID, after: cursor, limit: request.limit)
             isExhausted = batch.count < request.limit
             cursor = batch.last?.cursor
-            matching += batch.filter { !$0.listing.isExpired(now: now) && request.matches($0.listing) }
+            matching += batch.filter { !$0.listing.isExpired(now: now) && !blocked.contains($0.ownerUID) && request.matches($0.listing) }
         }
         let page = Array(matching.prefix(request.limit))
         let hasMore = !isExhausted || matching.count > page.count

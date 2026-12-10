@@ -342,6 +342,89 @@ struct FirebaseServicesTests {
         #expect(try await offers.offers(forListing: lamp).first?.id == claim.id)
     }
 
+    /// Ben reports Ava's listing without blocking her: moderators get the report, and Ava stays in his feed.
+    @Test func reportWithoutBlockingFilesOnlyTheReport() async throws {
+        _ = try await signUpStudent(firstName: "Ava")
+        let lamp = try await post("Lamp")
+        _ = try await signUpStudent(firstName: "Ben")
+        let services = AppServices.live(firebase: backend)
+        let ava = try await services.feed.listing(id: lamp).seller
+
+        try await services.safety.report(ReportDraft(targetUserID: ava.id, listingID: lamp, reason: .misleadingListing, details: "Not a lamp", alsoBlock: false))
+
+        let reports = try await FirestoreEmulatorAdmin.stringFields(ofDocumentsIn: "reports")
+        let report = try #require(reports.first { $0["listing_id"] == lamp.uuidString })
+        #expect(report["reason"] == "misleading_listing")
+        #expect(report["details"] == "Not a lamp")
+        #expect(try await services.feed.feed(FeedRequest(limit: 50)).items.contains { $0.id == lamp })
+    }
+
+    /// Ben claimed Ava's lamp and they chat. Once he reports and blocks her, neither sees the other anywhere.
+    @Test func reportAndBlockHidesBothPeopleFromEachOther() async throws {
+        let ava = try await signUpStudentWithEmail(firstName: "Ava")
+        let lamp = try await post("Lamp")
+        let rug = try await post("Rug")
+        let ben = try await signUpStudentWithEmail(firstName: "Ben")
+        let mug = try await post("Mug")
+        let services = AppServices.live(firebase: backend)
+        let claim = try await services.offers.submitOffer(OfferDraft(listingID: lamp, kind: .claim))
+        try await signIn(ava.email)
+        _ = try await services.offers.acceptOffer(id: claim.id)
+        try await signIn(ben.email)
+        let avaSummary = try await services.feed.listing(id: rug).seller
+
+        try await services.safety.report(ReportDraft(targetUserID: avaSummary.id, listingID: rug, reason: .harassment, alsoBlock: true))
+
+        #expect(try await services.feed.feed(FeedRequest(limit: 50)).items.allSatisfy { $0.seller.id != avaSummary.id })
+        #expect(try await services.offers.sentOffers().isEmpty)
+        #expect(try await services.chats.chats().isEmpty)
+        try await signIn(ava.email)
+        #expect(try await !services.feed.feed(FeedRequest(limit: 50)).items.contains { $0.id == mug })
+        #expect(try await services.offers.receivedOffers().isEmpty)
+        #expect(try await services.chats.chats().isEmpty)
+    }
+
+    @Test func ratingWaitsForPassedDown() async throws {
+        let ava = try await signUpStudentWithEmail(firstName: "Ava")
+        let lamp = try await post("Lamp")
+        _ = try await signUpStudent(firstName: "Ben")
+        let services = AppServices.live(firebase: backend)
+        let claim = try await services.offers.submitOffer(OfferDraft(listingID: lamp, kind: .claim))
+        try await signIn(ava.email)
+        _ = try await services.offers.acceptOffer(id: claim.id)
+
+        await #expect(throws: SafetyError.ratingNotAllowed) {
+            try await services.safety.rate(offerID: claim.id, stars: 5, feedback: "")
+        }
+        #expect(try await services.safety.unratedExchanges().isEmpty)
+    }
+
+    /// Ava passes her lamp down to Ben, then each of them rates the other once.
+    @Test func eachPartyRatesAPassedDownExchangeOnce() async throws {
+        let ava = try await signUpStudentWithEmail(firstName: "Ava")
+        let lamp = try await post("Lamp")
+        let ben = try await signUpStudentWithEmail(firstName: "Ben")
+        let services = AppServices.live(firebase: backend)
+        let claim = try await services.offers.submitOffer(OfferDraft(listingID: lamp, kind: .claim))
+        try await signIn(ava.email)
+        _ = try await services.offers.acceptOffer(id: claim.id)
+        _ = try await services.offers.markPassedDown(listingID: lamp)
+        #expect(try await services.safety.unratedExchanges().map(\.id) == [claim.id])
+
+        let rated = try await services.safety.rate(offerID: claim.id, stars: 5, feedback: "On time and friendly.")
+
+        #expect(rated.user.id == ben.profile.id)
+        #expect(rated.rating == 5)
+        #expect(rated.ratingCount == 1)
+        #expect(try await services.safety.unratedExchanges().isEmpty)
+        await #expect(throws: SafetyError.alreadyRated) {
+            try await services.safety.rate(offerID: claim.id, stars: 4, feedback: "")
+        }
+        try await signIn(ben.email)
+        #expect(try await services.safety.unratedExchanges().map(\.id) == [claim.id])
+        #expect(try await services.safety.rate(offerID: claim.id, stars: 4, feedback: "").user.id == ava.profile.id)
+    }
+
     /// App IDs are hashes of Firebase uids, so only people the app has already loaded can be looked up.
     @Test func unseenPersonIsMissing() async throws {
         _ = try await signUpStudent(firstName: "Dee")
@@ -361,6 +444,17 @@ private enum FirestoreEmulatorAdmin {
         let document = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
         let fields = try #require(document["fields"] as? [String: [String: Any]])
         return try #require(fields[field]?["stringValue"] as? String)
+    }
+
+    /// Every document in a top-level collection, with its string fields.
+    static func stringFields(ofDocumentsIn collection: String) async throws -> [[String: String]] {
+        let (data, _) = try await URLSession.shared.data(for: request(collection, query: "pageSize=1000"))
+        let body = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        let documents = body["documents"] as? [[String: Any]] ?? []
+        return documents.map { document in
+            let fields = document["fields"] as? [String: [String: Any]] ?? [:]
+            return fields.compactMapValues { $0["stringValue"] as? String }
+        }
     }
 
     /// Sets these fields in REST form ({"stringValue": …}), keeping the document's others; creates it if missing.

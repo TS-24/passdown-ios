@@ -9,9 +9,12 @@ struct FirebasePublicProfileService: PublicProfileServiceProtocol, @unchecked Se
     let profiles: FirebaseProfileService
 
     func publicProfile(userID: UUID) async throws -> PublicProfile {
-        guard let uid = await profiles.uid(for: userID), let profile = try await profiles.profile(uid: uid) else {
-            throw FirebaseServiceError.missingProfile
-        }
+        guard let uid = await profiles.uid(for: userID) else { throw FirebaseServiceError.missingProfile }
+        return try await publicProfile(uid: uid)
+    }
+
+    func publicProfile(uid: String) async throws -> PublicProfile {
+        guard let profile = try await profiles.profile(uid: uid) else { throw FirebaseServiceError.missingProfile }
         let campusID = profile.campusID.uuidString
         async let campusName = campuses.name(ofCampus: campusID)
         async let passedDownCount = passedDownCount(uid: uid, campusID: campusID)

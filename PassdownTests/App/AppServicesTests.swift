@@ -21,7 +21,7 @@ struct AppServicesTests {
     }
 
     /// Building the services makes no network calls, so this needs no emulator.
-    @Test func liveUsesFirebaseForEverythingButSafety() async {
+    @Test func liveUsesFirebaseServices() {
         let services = AppServices.live(firebase: .emulators(appName: "app-services-tests"))
 
         #expect(services.auth is FirebaseAuthService)
@@ -32,7 +32,7 @@ struct AppServicesTests {
         #expect(services.publicProfiles is FirebasePublicProfileService)
         #expect(services.offers is FirebaseOfferService)
         #expect(services.chats is FirebaseChatService)
-        await #expect(throws: BackendError.notBuiltYet) { try await services.safety.unratedExchanges() }
+        #expect(services.safety is FirebaseSafetyService)
     }
 
     @Test func aiSearchShowsOnlyOnDummyData() {
