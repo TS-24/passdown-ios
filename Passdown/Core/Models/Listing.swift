@@ -64,6 +64,22 @@ struct ListingPhoto: Codable, Sendable, Hashable {
     }
 }
 
+extension ListingCategory {
+    /// Words that point at a category, so "fridge" also finds "refrigerator" and anything in Appliances.
+    var vocabulary: Set<String> {
+        switch self {
+        case .appliances: ["fridge", "refrigerator", "microwave", "kettle", "appliance", "appliances", "minifridge"]
+        case .furniture: ["chair", "desk", "shelf", "bookshelf", "couch", "furniture", "ottoman", "table", "sit"]
+        case .storage: ["bin", "bins", "storage", "organizer", "caddy", "box"]
+        case .textbooks: ["book", "books", "textbook", "textbooks"]
+        case .electronics: ["monitor", "laptop", "fan", "tech", "electronics", "speaker", "charger"]
+        case .decor: ["lamp", "lighting", "light", "rug", "decor", "poster", "cushion"]
+        case .clothing: ["clothes", "clothing", "shirt", "jacket", "coat", "hoodie", "sweater", "jeans", "shoes", "dress"]
+        case .other: []
+        }
+    }
+}
+
 struct Listing: Codable, Identifiable, Sendable, Hashable {
     let id: UUID
     let ownerID: UUID

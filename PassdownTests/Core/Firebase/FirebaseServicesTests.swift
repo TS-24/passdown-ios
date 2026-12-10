@@ -425,6 +425,41 @@ struct FirebaseServicesTests {
         #expect(try await services.safety.rate(offerID: claim.id, stars: 4, feedback: "").user.id == ava.profile.id)
     }
 
+    /// Ben's mini fridge: Ava asked for one, Cam's kettle is the same kind of thing, and the rest don't fit
+    /// or aren't his to see.
+    @Test func tradeMatchesRankWhoAskedForItFirst() async throws {
+        _ = try await signUpStudent(firstName: "Eve")
+        let eves = try await postForTrade("Hot plate", .appliances)
+        let ben = try await signUpStudentWithEmail(firstName: "Ben")
+        let fridge = try await postForTrade("Mini fridge", .appliances)
+        let bensOther = try await postForTrade("Rice cooker", .appliances)
+        _ = try await signUpStudent(firstName: "Ava")
+        let ottoman = try await postForTrade("Storage ottoman", .furniture, interests: "a mini fridge")
+        _ = try await signUpStudent(firstName: "Cam")
+        let kettle = try await postForTrade("Kettle", .appliances)
+        var toaster = makeDraft(title: "Toaster", category: .appliances)
+        toaster.options = [.free]
+        _ = try await backend.listing.createListing(toaster)
+        try await signIn(ben.email)
+        let services = AppServices.live(firebase: backend)
+        let eve = try await services.feed.listing(id: eves).seller
+        try await services.safety.report(ReportDraft(targetUserID: eve.id, reason: .somethingElse, alsoBlock: true))
+
+        let matches = try await services.search.tradeMatches(for: fridge)
+
+        let mine: Set = [eves, bensOther, ottoman, kettle, toaster.listingID]
+        #expect(matches.map(\.id).filter(mine.contains) == [ottoman, kettle])
+        #expect(matches.first { $0.id == ottoman }?.reason == "Seller accepts a mini fridge")
+    }
+
+    private func postForTrade(_ title: String, _ category: ListingCategory, interests: String? = nil) async throws -> UUID {
+        var draft = makeDraft(title: title, category: category)
+        draft.options = [.trade]
+        draft.tradeInterests = interests
+        _ = try await backend.listing.createListing(draft)
+        return draft.listingID
+    }
+
     /// App IDs are hashes of Firebase uids, so only people the app has already loaded can be looked up.
     @Test func unseenPersonIsMissing() async throws {
         _ = try await signUpStudent(firstName: "Dee")
