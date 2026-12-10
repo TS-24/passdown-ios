@@ -101,6 +101,9 @@ extension DummyBackend: AuthServiceProtocol {
 
     func resendVerificationEmail() async throws {}
 
+    /// Any password works here, so there's nothing to reset.
+    func sendPasswordReset(email: String) async throws {}
+
     func checkEmailVerification() async throws -> SignInResult {
         guard let unconfirmedEmail else { throw DummyBackendError.notSignedIn }
         let userID = emails[unconfirmedEmail] ?? UUID()

@@ -20,6 +20,23 @@ final class StudentSignUpUITests: DummyDataUITestCase {
     }
 
     @MainActor
+    func testForgotPasswordSaysALinkIsOnItsWay() {
+        let app = launchApp(["-uiTestSignedOut"])
+        app.buttons["Get started"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "I'm a student")).firstMatch.tap()
+        let emailField = app.textFields["School email"]
+        XCTAssertTrue(emailField.waitForExistence(timeout: 5))
+        emailField.tap()
+        emailField.typeText("ava@northlake.edu")
+
+        app.buttons["Forgot password?"].tap()
+
+        let confirmation = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "link to reset")).firstMatch
+        XCTAssertTrue(confirmation.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Check your inbox"].exists)
+    }
+
+    @MainActor
     func testNonCampusEmailIsRejected() {
         let app = launchApp(["-uiTestSignedOut"])
         app.enterSchoolEmail("ava@gmail.com", password: "correct horse")

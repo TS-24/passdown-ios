@@ -21,11 +21,20 @@ enum AuthEmulator {
 
     /// Opens the newest verification link the emulator "emailed" to this address, as the student would.
     static func tapVerificationLink(sentTo email: String) async throws {
-        let codesURL = try #require(URL(string: "http://127.0.0.1:9099/emulator/v1/projects/\(FirebaseBackend.emulatorProjectID)/oobCodes"))
-        let (data, _) = try await URLSession.shared.data(from: codesURL)
-        let codes = try JSONDecoder().decode(OutOfBandCodes.self, from: data).oobCodes
-        let link = try #require(codes.last { $0.email == email && $0.requestType == "VERIFY_EMAIL" }?.oobLink, "No verification email was sent to \(email)")
+        let link = try #require(try await links(sentTo: email, requestType: "VERIFY_EMAIL").last, "No verification email was sent to \(email)")
         let (_, response) = try await URLSession.shared.data(from: link)
         #expect((response as? HTTPURLResponse)?.statusCode == 200)
+    }
+
+    static func passwordResetLinks(sentTo email: String) async throws -> [URL] {
+        try await links(sentTo: email, requestType: "PASSWORD_RESET")
+    }
+
+    private static func links(sentTo email: String, requestType: String) async throws -> [URL] {
+        let codesURL = try #require(URL(string: "http://127.0.0.1:9099/emulator/v1/projects/\(FirebaseBackend.emulatorProjectID)/oobCodes"))
+        let (data, _) = try await URLSession.shared.data(from: codesURL)
+        return try JSONDecoder().decode(OutOfBandCodes.self, from: data).oobCodes
+            .filter { $0.email == email && $0.requestType == requestType }
+            .map(\.oobLink)
     }
 }

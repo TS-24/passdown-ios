@@ -42,8 +42,16 @@ struct VerifyEmailView: View {
                         .font(.passdownFootnote)
                         .foregroundStyle(Color.muted)
                 }
+                Button("Forgot password?") { Task { await viewModel.sendPasswordReset() } }
+                    .font(.passdownSubheadlineEmphasized)
+                    .frame(minHeight: Size.minTapTarget)
+                    .disabled(!viewModel.canSendPasswordReset)
+                    .accessibilityHint(Text("Emails a link to reset the password for the email above"))
                 if let error = viewModel.error {
                     NoticeCard(kind: .danger, message: "\(error.localizedDescription)")
+                }
+                if let resetEmail = viewModel.passwordResetEmail {
+                    NoticeCard(kind: .info, message: "If \(resetEmail) has an account, we sent it a link to reset the password. Use the new password here.")
                 }
                 NoticeCard(kind: .info, message: "Your email is never shown to other students.")
             }
@@ -72,6 +80,13 @@ struct VerifyEmailView: View {
     return NavigationStack { VerifyEmailView(viewModel: viewModel) }
         .task { await viewModel.signIn() }
         .preferredColorScheme(.dark)
+}
+
+#Preview("Reset link sent") {
+    let viewModel = OnboardingViewModel(authService: MockAuthService(), profileService: MockProfileService())
+    viewModel.email = "ava@northlake.edu"
+    return NavigationStack { VerifyEmailView(viewModel: viewModel) }
+        .task { await viewModel.sendPasswordReset() }
 }
 
 #Preview("XXXL") {

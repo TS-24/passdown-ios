@@ -4,6 +4,8 @@ import Foundation
 actor MockAuthService: AuthServiceProtocol {
     private(set) var signInEmails: [String] = []
     private(set) var resendCount = 0
+    private(set) var passwordResetEmails: [String] = []
+    private let passwordResetError: AuthError?
     private var signInResult: Result<SignInResult, AuthError>
     private var checkResult: Result<SignInResult, AuthError>
     private var session: AuthSession?
@@ -11,11 +13,13 @@ actor MockAuthService: AuthServiceProtocol {
     init(
         session: AuthSession? = nil,
         signInResult: Result<SignInResult, AuthError> = .success(.needsEmailVerification),
-        checkResult: Result<SignInResult, AuthError> = .success(.signedIn(nil))
+        checkResult: Result<SignInResult, AuthError> = .success(.signedIn(nil)),
+        passwordResetError: AuthError? = nil
     ) {
         self.session = session
         self.signInResult = signInResult
         self.checkResult = checkResult
+        self.passwordResetError = passwordResetError
     }
 
     func signIn(email: String, password: String) async throws -> SignInResult {
@@ -25,6 +29,11 @@ actor MockAuthService: AuthServiceProtocol {
 
     func resendVerificationEmail() async throws {
         resendCount += 1
+    }
+
+    func sendPasswordReset(email: String) async throws {
+        if let passwordResetError { throw passwordResetError }
+        passwordResetEmails.append(email)
     }
 
     func checkEmailVerification() async throws -> SignInResult {
