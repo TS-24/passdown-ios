@@ -7,17 +7,6 @@ enum DummySearchEngine {
     private static let maxReasonLength = 80
     private static let secondsPerDay: TimeInterval = 86_400
 
-    /// Words that point at a category, so "fridge" also finds "refrigerator" and anything in Appliances.
-    private static let categoryWords: [ListingCategory: Set<String>] = [
-        .appliances: ["fridge", "refrigerator", "microwave", "kettle", "appliance", "appliances", "minifridge"],
-        .furniture: ["chair", "desk", "shelf", "bookshelf", "couch", "furniture", "ottoman", "table", "sit"],
-        .storage: ["bin", "bins", "storage", "organizer", "caddy", "box"],
-        .textbooks: ["book", "books", "textbook", "textbooks"],
-        .electronics: ["monitor", "laptop", "fan", "tech", "electronics", "speaker", "charger"],
-        .decor: ["lamp", "lighting", "light", "rug", "decor", "poster", "cushion"],
-        .clothing: ["clothes", "clothing", "shirt", "jacket", "coat", "hoodie", "sweater", "jeans", "shoes", "dress"],
-    ]
-
     private static let stopWords: Set<String> = [
         "a", "an", "and", "any", "anything", "at", "can", "cheap", "for", "free", "i", "in", "it", "my", "near", "of",
         "on", "or", "pick", "something", "stuff", "that", "that's", "the", "this", "to", "today", "tomorrow", "trade",
@@ -29,7 +18,7 @@ enum DummySearchEngine {
         let words = text.split { !$0.isLetter && !$0.isNumber && $0 != "'" }.map(String.init)
         var intent = SearchIntent()
 
-        intent.categories = Set(categoryWords.compactMap { category, vocabulary in words.contains(where: vocabulary.contains) ? category : nil })
+        intent.categories = Set(ListingCategory.allCases.filter { words.contains(where: $0.vocabulary.contains) })
         intent.maxPriceDollars = priceCeiling(in: text) ?? (words.contains("cheap") ? cheapCeiling : nil)
         intent.freeOnly = words.contains("free") && !words.contains("cheap") && intent.maxPriceDollars == nil
         intent.wantsTrade = words.contains("trade")
@@ -75,18 +64,6 @@ enum DummySearchEngine {
             reason = parts.joined(separator: " · ")
         }
         return reason
-    }
-
-    /// How well my item fits a trade-friendly listing, from its seller's stated interests and its category.
-    static func tradeReason(item: Listing, candidate: Listing) -> String? {
-        let itemWords = Set(item.title.lowercased().split { !$0.isLetter }.map(String.init))
-            .union(categoryWords[item.category] ?? [])
-        if let interests = candidate.tradeInterests {
-            let interestWords = Set(interests.lowercased().split { !$0.isLetter }.map(String.init))
-            if !interestWords.isDisjoint(with: itemWords) { return String(localized: "Seller accepts \(interests)") }
-        }
-        guard candidate.category == item.category else { return nil }
-        return String(localized: "Open to trades in \(String(localized: candidate.category.displayName))")
     }
 
     private static func keywordScore(_ listing: Listing, intent: SearchIntent) -> Int {

@@ -21,13 +21,8 @@ extension DummyBackend: SearchServiceProtocol {
     func tradeMatches(for listingID: UUID) async throws -> [TradeMatch] {
         let owner = try requireCurrentUser()
         guard let item = listings.first(where: { $0.id == listingID && $0.ownerID == owner.id }) else { throw DummyBackendError.notFound }
-        return searchableListings(excluding: owner.id, now: .now)
-            .filter { $0.options.contains(.trade) }
-            .compactMap { candidate in
-                guard let reason = DummySearchEngine.tradeReason(item: item, candidate: candidate), let listing = feedListing(candidate) else { return nil }
-                return TradeMatch(listing: listing, reason: reason)
-            }
-            .sorted { lhs, rhs in lhs.reason.hasPrefix(String(localized: "Seller accepts")) && !rhs.reason.hasPrefix(String(localized: "Seller accepts")) }
+        return TradeMatcher.rank(searchableListings(excluding: owner.id, now: .now), for: item) { $0 }
+            .compactMap { match in feedListing(match.candidate).map { TradeMatch(listing: $0, reason: match.reason) } }
     }
 
     private func searchableListings(excluding viewerID: UUID, now: Date) -> [Listing] {
