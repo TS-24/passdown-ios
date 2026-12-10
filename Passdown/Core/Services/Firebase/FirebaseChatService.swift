@@ -11,7 +11,8 @@ struct FirebaseChatService: ChatServiceProtocol, @unchecked Sendable {
     let offers: FirebaseOfferService
     let blocks: FirebaseBlockList
 
-    /// Leaves out chats with anyone blocked either way, whose offers the rules no longer let me read.
+    /// Leaves out chats with anyone blocked either way, whose offers the rules no longer let me read,
+    /// and with anyone who deleted their account.
     func chats() async throws -> [ChatSummary] {
         let blocked = try await blocks.blockedUIDs()
         let snapshot = try await firestore.collection("chats")
@@ -21,7 +22,9 @@ struct FirebaseChatService: ChatServiceProtocol, @unchecked Sendable {
         var chats: [ChatSummary] = []
         for document in snapshot.documents {
             guard blocked.isDisjoint(with: document.get("participant_ids") as? [String] ?? []) else { continue }
-            chats.append(try await summary(of: document))
+            let chat = try await summary(of: document)
+            guard !chat.otherPerson.isDeleted else { continue }
+            chats.append(chat)
         }
         return chats
     }

@@ -525,6 +525,54 @@ struct FirebaseServicesTests {
         #expect(list.remainingThisMonth == 0)
     }
 
+    /// Ava deletes her account. What's still open closes, her name goes, and her email can start over.
+    /// The exchange Ben already agreed to stays reserved, but she drops out of his chats.
+    @Test func deletingAnAccountClosesWhatsOpenAndClearsTheName() async throws {
+        let services = AppServices.live(firebase: backend)
+        let ben = try await signUpStudentWithEmail(firstName: "Ben")
+        let lampID = try await post("Lamp \(UUID().uuidString.prefix(6))")
+        let rugID = try await post("Rug \(UUID().uuidString.prefix(6))")
+        try await backend.auth.signOut()
+
+        let ava = try await signUpStudentWithEmail(firstName: "Ava")
+        let deskID = try await post("Desk \(UUID().uuidString.prefix(6))")
+        let lampClaim = try await services.offers.submitOffer(OfferDraft(listingID: lampID, kind: .claim))
+        let rugClaim = try await services.offers.submitOffer(OfferDraft(listingID: rugID, kind: .claim))
+        _ = try await services.savedSearches.saveSearch(FeedRequest(query: "lamp"))
+        _ = try await services.community.createInvite()
+        let avaUID = try #require(await backend.profile.uid(for: ava.profile.id))
+
+        try await signIn(ben.email)
+        _ = try await services.offers.acceptOffer(id: lampClaim.id)
+        let deskClaim = try await services.offers.submitOffer(OfferDraft(listingID: deskID, kind: .claim))
+        #expect(try await services.chats.chats().contains { $0.otherPerson.id == ava.profile.id })
+        try await signIn(ava.email)
+
+        await #expect(throws: AuthError.wrongPassword) {
+            try await services.savedSearches.deleteAccount(password: "not my password")
+        }
+        #expect(try await FirestoreEmulatorAdmin.string("first_name", in: "profiles/\(avaUID)") == "Ava")
+
+        try await services.savedSearches.deleteAccount(password: password)
+
+        #expect(try await FirestoreEmulatorAdmin.string("first_name", in: "profiles/\(avaUID)") == "Former")
+        #expect(try await FirestoreEmulatorAdmin.string("status", in: "listings/\(deskID.uuidString)") == "withdrawn")
+        let offers = try await FirestoreEmulatorAdmin.stringFields(ofDocumentsIn: "offers")
+        #expect(offers.first { $0["id"] == rugClaim.id.uuidString }?["status"] == "withdrawn")
+        #expect(offers.first { $0["id"] == deskClaim.id.uuidString }?["status"] == "closed")
+        #expect(offers.first { $0["id"] == lampClaim.id.uuidString }?["status"] == "accepted")
+        #expect(try await !FirestoreEmulatorAdmin.stringFields(ofDocumentsIn: "saved_searches").contains { $0["user_id"] == avaUID })
+        #expect(try await !FirestoreEmulatorAdmin.stringFields(ofDocumentsIn: "invites").contains { $0["inviter_id"] == avaUID })
+
+        try await signIn(ben.email)
+        #expect(try await !services.chats.chats().contains { $0.otherPerson.id == ava.profile.id })
+        await #expect(throws: (any Error).self) {
+            try await backend.publicProfiles.publicProfile(uid: avaUID)
+        }
+        try await backend.auth.signOut()
+        #expect(try await backend.auth.signIn(email: ava.email, password: password) == .needsEmailVerification, "Ava's email starts a new account")
+    }
+
     @Test func deletingPhotosRemovesTheUploads() async throws {
         _ = try await signUpStudent(firstName: "Ava")
         let listingID = UUID()

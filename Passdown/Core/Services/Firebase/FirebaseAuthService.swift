@@ -100,7 +100,7 @@ struct FirebaseAuthService: AuthServiceProtocol, @unchecked Sendable {
         return .signedIn(try await profiles.profile(uid: user.uid))
     }
 
-    private static func mapped(_ error: Error) -> Error {
+    static func mapped(_ error: Error) -> Error {
         let nsError = error as NSError
         guard nsError.domain == AuthErrorDomain else { return error }
         switch AuthErrorCode(rawValue: nsError.code) {

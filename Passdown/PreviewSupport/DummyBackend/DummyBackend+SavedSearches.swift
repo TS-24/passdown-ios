@@ -27,7 +27,8 @@ extension DummyBackend: SavedSearchServiceProtocol {
         savedSearches[index].newMatchCount = 0
     }
 
-    func deleteAccount() async throws {
+    /// Any password works, as in sign-in.
+    func deleteAccount(password: String) async throws {
         let user = try requireCurrentUser()
         for index in listings.indices where listings[index].ownerID == user.id && listings[index].status == .active {
             listings[index].status = .withdrawn

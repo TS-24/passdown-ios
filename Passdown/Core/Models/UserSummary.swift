@@ -9,6 +9,8 @@ struct UserSummary: Codable, Identifiable, Sendable, Hashable {
     var classYear: Int?
     /// Average stars from completed exchanges, or nil while they're new.
     var rating: Double?
+    /// They deleted their account. Only an exchange already under way still shows them.
+    var isDeleted = false
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -20,7 +22,8 @@ struct UserSummary: Codable, Identifiable, Sendable, Hashable {
 
     /// "Jordan M." Names are user data, so this is a format rather than a localized string.
     var displayName: String {
-        "\(firstName) \(lastInitial)."
+        guard !isDeleted else { return String(localized: "Former member") }
+        return "\(firstName) \(lastInitial)."
     }
 
     var initials: String {
@@ -35,7 +38,8 @@ extension UserSummary {
             firstName: profile.firstName,
             lastInitial: profile.lastInitial,
             verification: VerificationLevel(profile.verification),
-            classYear: profile.classYear
+            classYear: profile.classYear,
+            isDeleted: profile.deletedAt != nil
         )
     }
 }

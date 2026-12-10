@@ -57,8 +57,12 @@ final class SavedSearchesUITests: DummyDataUITestCase {
         XCTAssertTrue(app.tabBars.buttons["Profile"].waitForExistence(timeout: 10))
         app.tabBars.buttons["Profile"].tap()
         app.scrollTo(app.buttons["Delete account"]).tap()
+        let password = app.alerts.secureTextFields["Password"]
+        XCTAssertTrue(password.waitForExistence(timeout: 5))
+        password.tap()
+        password.typeText("correct horse")
         snapshot("delete-account-confirm")
-        app.sheets.buttons["Delete account"].firstMatch.tap()
+        app.alerts.buttons["Delete account"].tap()
 
         XCTAssertTrue(app.buttons["Get started"].waitForExistence(timeout: 5))
     }

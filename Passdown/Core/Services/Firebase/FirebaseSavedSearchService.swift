@@ -62,8 +62,65 @@ struct FirebaseSavedSearchService: SavedSearchServiceProtocol, @unchecked Sendab
         try await collection.document(id.uuidString).updateData(["new_match_count": 0])
     }
 
-    func deleteAccount() async throws {
-        throw BackendError.notBuiltYet
+    /// Firebase deletes only a recent sign-in, so this signs in again with the password first. The
+    /// sign-in goes last, so an account that fails partway can simply try again.
+    func deleteAccount(password: String) async throws {
+        guard let user = auth.currentUser, let email = user.email else { throw FirebaseServiceError.notSignedIn }
+        do {
+            try await user.reauthenticate(with: EmailAuthProvider.credential(withEmail: email, password: password))
+        } catch {
+            throw FirebaseAuthService.mapped(error)
+        }
+        try await closeWhatsOpen(uid: user.uid)
+        try await clearName(uid: user.uid)
+        try await user.delete()
+    }
+
+    /// Withdraws my active listings and pending offers, closes pending offers on my listings, and
+    /// deletes my saved searches and unused invites. Exchanges already agreed stay, for the other person.
+    private func closeWhatsOpen(uid: String) async throws {
+        let pending = OfferStatus.pending.rawValue
+        let listings = try await firestore.collection("listings")
+            .whereField("owner_id", isEqualTo: uid).whereField("status", isEqualTo: ListingStatus.active.rawValue)
+            .getDocuments().documents
+        let offersToMe = try await firestore.collection("offers")
+            .whereField("seller_id", isEqualTo: uid).whereField("status", isEqualTo: pending)
+            .getDocuments().documents
+        let myOffers = try await firestore.collection("offers")
+            .whereField("bidder_id", isEqualTo: uid).whereField("status", isEqualTo: pending)
+            .getDocuments().documents
+        let searches = try await collection.whereField("user_id", isEqualTo: uid).getDocuments().documents
+        let unusedInvites = try await firestore.collection("invites").whereField("inviter_id", isEqualTo: uid)
+            .getDocuments().documents
+            .filter { $0.get("redeemed_by") == nil }
+
+        let statusChanges = listings.map { ($0.reference, ListingStatus.withdrawn.rawValue) }
+            + offersToMe.map { ($0.reference, OfferStatus.closed.rawValue) }
+            + myOffers.map { ($0.reference, OfferStatus.withdrawn.rawValue) }
+        try await commitInBatches(statusChanges) { batch, change in batch.updateData(["status": change.1], forDocument: change.0) }
+        try await commitInBatches((searches + unusedInvites).map(\.reference)) { batch, document in batch.deleteDocument(document) }
+    }
+
+    /// The rules accept only this name on a deleted profile, and only once, so a retry skips it.
+    private func clearName(uid: String) async throws {
+        let profile = firestore.document("profiles/\(uid)")
+        guard try await profile.getDocument(source: .server).get("deleted_at") == nil else { return }
+        try await profile.updateData([
+            "first_name": "Former",
+            "last_initial": "M",
+            "class_year": NSNull(),
+            "deleted_at": FieldValue.serverTimestamp(),
+        ])
+    }
+
+    /// A batch holds at most 500 writes.
+    private func commitInBatches<Item>(_ items: [Item], _ write: (WriteBatch, Item) -> Void) async throws {
+        let batchLimit = 500
+        for start in stride(from: 0, to: items.count, by: batchLimit) {
+            let batch = firestore.batch()
+            items[start..<min(start + batchLimit, items.count)].forEach { write(batch, $0) }
+            try await batch.commit()
+        }
     }
 
     /// Newest first, as the feed orders them, so the composite index the feed uses serves this too.
