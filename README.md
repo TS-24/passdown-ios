@@ -6,7 +6,7 @@
 2. `USE_DUMMY_DATA = YES` (the default) runs the whole app on in-memory sample data. Nothing else is needed.
 3. For live mode (`USE_DUMMY_DATA = NO`), download the iOS app's `GoogleService-Info.plist` from the Firebase console (project `passdown-dc06f`, Project settings, Your apps) and put it in `Passdown/Resources/`. It is git-ignored because the repo is public.
 
-Live mode signs students in with their school email and a password, then a verification link Firebase emails them. Profiles, campuses, creating and editing listings, My listings, and listing photos run on Firebase. The rest (Discover, offers, chats, search) still says it isn't connected.
+Live mode signs students in with their school email and a password, then a verification link Firebase emails them. Everything runs on Firebase except AI search, which needs a server to hold its model key, so live mode hides it. Saved searches count new matches each time their list opens. Passdown sends no notifications, push or local.
 
 ### Campuses
 

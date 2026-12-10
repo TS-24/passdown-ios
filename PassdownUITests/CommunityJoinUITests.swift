@@ -21,12 +21,11 @@ final class CommunityJoinUITests: DummyDataUITestCase {
         app.buttons["Continue"].tap()
 
         XCTAssertTrue(element(app, containing: "Jordan M. invited you").waitForExistence(timeout: 5))
-        enterAccount(app, email: "dana@example.com")
-        app.buttons["Create account"].tap()
+        // Return on the password creates the account, as the keyboard's Go key says.
+        enterAccount(app, email: "dana@example.com", thenReturn: true)
 
         XCTAssertTrue(app.staticTexts["Check your inbox"].waitForExistence(timeout: 5))
-        // The fields vanish in place rather than with a push, and the sheet takes longer to notice.
-        app.declineSavingThePassword(timeout: 8)
+        app.declineSavingThePassword()
         app.buttons["I've confirmed my email"].tap()
 
         let firstName = app.textFields["First name"]
@@ -53,7 +52,7 @@ final class CommunityJoinUITests: DummyDataUITestCase {
         app.buttons["Sign in"].tap()
 
         XCTAssertTrue(app.staticTexts["You're verified"].waitForExistence(timeout: 5))
-        app.declineSavingThePassword(timeout: 8)
+        app.declineSavingThePassword()
         snapshot("community-verified")
         app.buttons["Explore community listings"].tap()
 
@@ -92,15 +91,14 @@ final class CommunityJoinUITests: DummyDataUITestCase {
         snapshot("visibility")
     }
 
+    /// Next on the email moves to the password, which can sit under the button bar while the keyboard is up.
     @MainActor
-    private func enterAccount(_ app: XCUIApplication, email: String) {
+    private func enterAccount(_ app: XCUIApplication, email: String, thenReturn: Bool = false) {
         let emailField = app.textFields["Email"]
         XCTAssertTrue(emailField.waitForExistence(timeout: 5))
         emailField.tap()
-        emailField.typeText(email)
-        let password = app.secureTextFields["Password"]
-        password.tap()
-        password.typeText("correct horse")
+        emailField.typeText(email + "\n")
+        app.secureTextFields["Password"].typeText("correct horse" + (thenReturn ? "\n" : ""))
     }
 
     @MainActor

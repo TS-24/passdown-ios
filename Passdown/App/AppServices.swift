@@ -64,8 +64,7 @@ struct AppServices: Sendable {
     }
 
     static func live(firebase: FirebaseBackend) -> AppServices {
-        let notBuilt = BackendNotBuiltService()
-        return AppServices(
+        AppServices(
             auth: firebase.auth,
             profile: firebase.profile,
             listing: firebase.listing,

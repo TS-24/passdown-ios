@@ -112,13 +112,8 @@ private struct ResultsList: View {
                     }
                     .disabled(viewModel.isSaved)
                 }
-                if let failure = viewModel.saveFailure {
-                    NoticeCard(
-                        kind: .warning,
-                        message: failure == .notBuiltYet
-                            ? "Saving searches isn't built yet, so this search wasn't saved."
-                            : "Couldn't save this search. Check your connection and try again."
-                    )
+                if viewModel.saveFailure != nil {
+                    NoticeCard(kind: .warning, message: "Couldn't save this search. Check your connection and try again.")
                 }
                 if isKeywordFallback {
                     NoticeCard(kind: .info, message: "Showing keyword matches.")

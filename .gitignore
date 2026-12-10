@@ -21,3 +21,6 @@ firebase/node_modules/
 
 # Agent scratch
 .superpowers/
+
+# Firebase CLI deploy cache
+.firebase/

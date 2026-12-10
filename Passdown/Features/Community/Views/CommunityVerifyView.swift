@@ -117,8 +117,15 @@ private struct CommunityStepContent: View {
     }
 }
 
+/// Next on the email moves to the password and Go submits, as on the student screen, since the
+/// password can sit under the button bar while the keyboard is up.
 private struct AccountFields: View {
     @ObservedObject var viewModel: CommunityVerifyViewModel
+    @FocusState private var focusedField: Field?
+
+    private enum Field {
+        case email, password
+    }
 
     var body: some View {
         TextField("you@example.com", text: $viewModel.email)
@@ -127,11 +134,17 @@ private struct AccountFields: View {
             .keyboardType(.emailAddress)
             .textInputAutocapitalization(.never)
             .autocorrectionDisabled()
+            .submitLabel(.next)
+            .focused($focusedField, equals: .email)
+            .onSubmit { focusedField = .password }
             .accessibilityLabel(Text("Email"))
         VStack(alignment: .leading, spacing: Spacing.xs) {
             SecureField("Password", text: $viewModel.password)
                 .textFieldStyle(.passdown)
                 .textContentType(.password)
+                .submitLabel(.go)
+                .focused($focusedField, equals: .password)
+                .onSubmit { Task { await viewModel.submitAccount() } }
                 .accessibilityLabel(Text("Password"))
             Text("At least \(OnboardingViewModel.minPasswordLength) characters.")
                 .font(.passdownFootnote)

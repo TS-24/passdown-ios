@@ -13,6 +13,8 @@
 			</array>
 		</dict>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Passdown uses the camera to take photos of things you list.</string>
 	<key>UseDummyData</key>
 	<string>$(USE_DUMMY_DATA)</string>
 	<key>UIAppFonts</key>
