@@ -35,6 +35,11 @@ struct AppServicesTests {
         await #expect(throws: BackendError.notBuiltYet) { try await services.safety.unratedExchanges() }
     }
 
+    @Test func aiSearchShowsOnlyOnDummyData() {
+        #expect(AppServices.dummy().isAISearchAvailable)
+        #expect(!AppServices.live(firebase: .emulators(appName: "app-services-tests")).isAISearchAvailable)
+    }
+
     @Test func dummySessionStartsSignedIn() async {
         let services = AppServices.dummy()
         let session = SessionViewModel(authService: services.auth, profileService: services.profile)

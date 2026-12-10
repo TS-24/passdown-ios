@@ -22,10 +22,14 @@ final class FirebaseEmulatorUITests: DummyDataUITestCase {
         XCTAssertTrue(element(app, containing: "haven't seen you confirm").waitForExistence(timeout: 10))
 
         try await Self.tapVerificationLink(sentTo: email)
+        // iOS can raise its Save Password sheet seconds after the password screen goes, over this button.
+        app.declineSavingThePassword()
         app.buttons["I've confirmed my email"].tap()
         app.completeProfile(firstName: "Ava", lastInitial: "L")
         XCTAssertTrue(app.staticTexts["You're campus verified"].waitForExistence(timeout: 10))
         app.buttons["Start exploring"].tap()
+        XCTAssertTrue(app.navigationBars["Discover"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Describe what you need"].exists, "AI search stays hidden in live mode")
 
         app.tabBars.buttons["Add"].tap()
         XCTAssertTrue(app.navigationBars["New listing"].waitForExistence(timeout: 5))
