@@ -4,16 +4,17 @@
 
 **Goal:** A real, shippable native iOS app where college students rehome move-out items as Free, Sell, Trade, or Bid (combinable), receive mixed item-and-cash offers, compare them on an Offer Board, and complete exchanges safely, with optional verified community access and AI search.
 
-**Architecture:** SwiftUI app (MVVM per project `CLAUDE.md`) whose services sit behind protocols, with two implementations picked at launch by `AppServices`: an in-memory `DummyBackend` (the default, `USE_DUMMY_DATA = YES`) and Firebase (Auth + Firestore, free Spark plan only). Business rules that must hold across users (offer validity, atomic acceptance, visibility, blocking) live in Firestore security rules, with the client mirroring them for instant validation. Firestore has no server code on the Spark plan, so multi-document changes run as client transactions that the rules check, and anything that needs a trusted server (push, AI, identity checks, alerts) is an open question (Q13).
+**Architecture:** SwiftUI app (MVVM per project `CLAUDE.md`) whose services sit behind protocols, with two implementations picked at launch by `AppServices`: an in-memory `DummyBackend` (the default, `USE_DUMMY_DATA = YES`) and Firebase (Auth + Firestore, free Spark plan only). Business rules that must hold across users (offer validity, atomic acceptance, visibility, blocking) live in Firestore security rules, with the client mirroring them for instant validation. Firestore has no server code on the Spark plan, so multi-document changes run as client transactions that the rules check, and anything that needs a trusted server (AI search, push) isn't built (Q13).
 
 **Tech stack:** Swift 6 (strict concurrency), SwiftUI, iOS 27.0+, Xcode 27, Swift Testing + XCTest (UI tests), SwiftData (local drafts only), MapKit, PhotosUI, `firebase-ios-sdk` (FirebaseAuth, FirebaseFirestore), Firebase CLI (deploys, Auth + Firestore emulators), Node `node:test` with `@firebase/rules-unit-testing` for security rules tests.
 
-## Status (2026-12-09)
+## Status (2026-12-10)
 
 - **Backend switch.** The plan was first written for Supabase. On 2026-12-07 the backend moved to Firebase (project `passdown-dc06f`), using only free Spark-plan features: Firestore and email/password sign-in with verification emails. No paid external APIs. Phone sign-in, Cloud Storage, and Cloud Functions need the paid Blaze plan, so they aren't used.
-- **Built and running on dummy data:** every screen and flow in Phases 1 to 10. `DummyBackend` (in `Passdown/PreviewSupport/DummyBackend/`) plays every service, including the seeded "Jordan's fridge" story, offers, chats, meetups, ratings, search, and saved searches.
-- **Live on Firebase:** sign-up and sign-in (school email, password, verification link), profiles, campuses and pickup spots (seeded with `firebase/seed.js`, live campus Grove City College), creating and editing listings (up to 20 photos), My listings, listing photos (JPEG bytes in Firestore `photos/` documents, at most 1,000,000 bytes), Discover and listing detail, profiles (your own and other students', with campus, passed-down count, rating, and exchanges from Firestore `count()` and `average()` queries), and offers, claims, buy requests, accept, decline, withdraw, chat, and Mark Passed Down. Passed Down also writes `exchanges/{offerID}`, since offers are private to their two parties and profiles count exchanges for everyone. Every other live screen shows "This part of Passdown isn't connected yet" (`BackendNotBuiltService`).
-- **Next on Firebase, in order:** meetups, ratings, reports, and blocks (the safety service), forgot password, cleaning up orphaned photos, then the rest of the phases below.
+- **Built and running on dummy data:** every screen and flow in Phases 1 to 10. `DummyBackend` (in `Passdown/PreviewSupport/DummyBackend/`) plays every service, including the seeded "Jordan's fridge" story, offers, chats, ratings, AI search, saved searches, and invites.
+- **Live on Firebase:** everything but AI search. Sign-up and sign-in (school email, password, verification link, forgot password), profiles, campuses and pickup spots (seeded with `firebase/seed.js`, live campus Grove City College), creating and editing listings (up to 20 photos, unused uploads deleted), listing photos (JPEG bytes in Firestore `photos/` documents, at most 1,000,000 bytes), Discover and listing detail with a photo gallery, profiles, offers, claims, buy requests, accept, decline, withdraw, chat, Mark Passed Down, ratings, report and block, trade matches, saved searches (counted on device each time the list loads), community invites, and delete account. Passed Down also writes `exchanges/{offerID}`, since offers are private to their two parties and profiles count exchanges for everyone.
+- **Community members** join with an invite link from a student (two a month per student, each good for 14 days and one person), sign up with an email and password, and wait until a moderator approves them in the Firebase console (README, Community members). Approved members see only Campus + Community listings and can claim, buy, or offer cash. Firebase Hosting serves the invite page that opens the app.
+- **Not built, on purpose:** AI search (needs a server to hold the model key, Q13), push and local notifications (none at all, by decision), phone sign-in and identity checks (replaced by invites and console approval, Q7), meetups (removed in PR #32), and an in-app moderation screen (Q8).
 - **Changes since the phases were written:** three tabs, Discover, Add, and Profile, with My listings and Activity inside Profile (supersedes M1/Q3). Activity is one list in four sections: Needs your response, Waiting for a reply, Ready for pickup, Done. Every listing shows one price state ("$30", "Free", "Trade only", "Open to bids"). Discover filters are Category, Price, and Condition pills (`FilterPill`) instead of chips. The pickup spot is picked on the last create step ("Where and when?"). Profile shows offers waiting on you, with swipe to decline.
 
 **Sources:** `docs/project_description.md` (behavior, data, rules) and Figma Make file `LRiNFxIB2Wvywdru9w4GWx` ("iOS-401"), whose screens live in `src/App.tsx` and styles in `src/index.css` (layout, visuals, structure). Figma references below name the React component in `src/App.tsx` because Make files have no frame node IDs.
@@ -27,7 +28,7 @@ Every move-out, students throw away usable mini fridges, lamps, chairs, bins, an
 - **Post fast:** photo, title, category, condition, description, and one or more ways to get it: **Free** (claim), **Sell** (asking price), **Trade** (items), **Bid** (competing offers before a deadline). Every listing has an "available until" deadline.
 - **Bid with items:** offers can be cash, one or more of the bidder's own listed items, or both. The seller compares every offer side by side on a seller-only **Offer Board** and accepts one. Others are notified, a chat opens, and items in an accepted trade are reserved ("Pending trade").
 - **Complete:** the seller marks **Passed Down**, every item in the trade closes automatically, and exchange counts increase.
-- **Trust:** students verify with a school email. Community members verify phone and identity, and only see listings a student opened to "Campus + Community". Verification badges, safe public meetup spots, Share My Meetup, ratings, and report/block.
+- **Trust:** students verify with a school email. Community members join with a student's invite and a moderator's approval, and only see listings a student opened to "Campus + Community". Verification badges, safe public meetup spots, Share My Meetup, ratings, and report/block.
 - **Find fast:** natural-language AI search with one-line match reasons and refinement chips, "What can I trade this for?" suggestions, and saved searches with alerts.
 - Free for everyone. No in-app payments: cash changes hands in person. One campus at launch.
 
@@ -213,13 +214,13 @@ Figma uses odd values (5, 7, 9, 11, 13 px). Normalize them to a 4-pt grid.
 | Q4 | Can people **browse before verifying** (Figma's "Explore the demo")? | No. Verification is required to see listings. |
 | Q5 | Should listings be **saveable/favoritable** (the heart)? If yes, where is the saved-items list? | No hearts. |
 | Q6 | Should the Offer Board **recommend a "Best fit"** offer, and by what rule? | No recommendation. Figma's copy "Highest cash doesn't automatically win" stays. |
-| Q7 | Which **identity verification provider** do community members go through, and who pays per check? | None yet: every provider is paid, and so is Firebase phone sign-in. Community verification runs on dummy data only, behind `CommunityServiceProtocol`, and shows "not connected" in live mode. |
+| Q7 | Which **identity verification provider** do community members go through, and who pays per check? | None: every provider is paid, and so is Firebase phone sign-in. Instead a current student vouches with an invite link (two a month), and a moderator approves each new member in the Firebase console. |
 | Q8 | Who **reviews reports**, and through what tool? | Reports go to a `reports` collection that moderators read in the Firebase console. No in-app admin UI, and no email (that needs a server, Q13). |
 | Q9 | Should the university **approve meetup spots**? Figma words them as "Suggestions only, not institutional approval". | Curated spots seeded per campus, with Figma's disclaimer copy. |
 | Q10 | Can a **Trade-only** listing receive item + cash offers, and can a Sell + Trade listing (no Bid) receive cash below the asking price? | Trade-only: ≥ 1 item required, optional cash top-up allowed. Cash-only offers need Bid. Below-asking cash without Bid counts as a counter-offer, which the description marks Future. |
 | Q11 | Is an **Apple Developer Program account** with Push Notifications available? Phase 6 needs it on device. | Assumed yes. The simulator handles push via `.apns` payload files until then. |
 | Q12 | Which backend? | Decided 2026-12-07: **Firebase**, free Spark plan only, and no paid external APIs (replaced the original Supabase plan). |
-| Q13 | Spark has no server code (no Cloud Functions), so where do **push notifications, AI search and trade matches, saved-search alerts, and report emails** run? | Nowhere yet. They work on dummy data. In live mode, Activity and saved-search counts update when the app is open (Firestore snapshot listeners), search is keyword matching on device, and AI ranking stays dummy-only (the Claude API is paid). |
+| Q13 | Spark has no server code (no Cloud Functions), so where do **push notifications, AI search and trade matches, saved-search alerts, and report emails** run? | Trade matches run on device against Firestore. Saved searches count new matches on device each time the list loads. Moderators read reports in the Firebase console, so there are no report emails. There are no notifications of any kind, push or local, by decision. AI search stays dummy-only and hidden in live mode, since the Claude API is paid and its key needs a server. |
 
 ---
 
@@ -236,7 +237,7 @@ Every phase's requirements include these.
 - **Money:** prices and cash are whole US dollars stored as `integer` (`cash_amount_dollars`, `price_dollars`), range 0 to 10,000. No in-app payments; every cash surface shows "Cash is exchanged in person. Passdown does not process payments."
 - **Copy:** all user-facing strings in `Localizable.xcstrings`, en-US only at launch. Never concatenate localized strings. Keep Figma's safety wording verbatim where given (meetups are "Suggestions only, not institutional approval or a safety guarantee.").
 - **Accessibility:** Dynamic Type through XXXL without truncating primary actions, 44×44 pt minimum tap targets, VoiceOver labels on every icon-only button, color never the only signal (option badges always carry their word), Reduce Motion respected for step transitions.
-- **Privacy:** `PrivacyInfo.xcprivacy` kept current. Log values `privacy: .private`. Request only the camera (listing photos), photo library (picker, no permission needed), and notifications. No location permission (M2).
+- **Privacy:** `PrivacyInfo.xcprivacy` kept current. Log values `privacy: .private`. Request only the camera (listing photos). The photo library uses the system picker, which needs no permission. No location permission (M2), and no notifications.
 - **Testing:** Swift Testing for unit tests, XCTest for UI tests, and `node:test` with `@firebase/rules-unit-testing` (`firebase/tests/*.test.js`) for every security rule, run against the Firestore emulator. UI tests run on dummy data. `FirebaseServicesTests` and `FirebaseEmulatorUITests` run the live services and sign-up flow against the Auth and Firestore emulators, and skip themselves otherwise.
 
 **Commands used throughout** (the simulator name is a guess, so check `xcrun simctl list devices available` and substitute an iOS 27.0 iPhone):
@@ -289,8 +290,8 @@ Passdown/
 │   └── SavedSearches/      Views/ ViewModels/
 ├── Core/
 │   ├── Models/             Listing, ListingPrice, ExchangeOption, Offer, Profile, Campus, Chat, … (Codable, Sendable)
-│   ├── Services/           <Name>ServiceProtocol per domain, BackendNotBuiltService, ImageProcessingService
-│   │   └── Firebase/       FirebaseBackend, Firebase{Auth,Profile,Campus,Listing}Service, UUID+FirebaseUID
+│   ├── Services/           <Name>ServiceProtocol per domain, BackendError, ImageProcessingService
+│   │   └── Firebase/       FirebaseBackend, a Firebase<Name>Service per protocol, UUID+FirebaseUID
 │   ├── Persistence/        SwiftData ListingDraftRecord, ListingDraftStore
 │   └── Logging/            Logger+Passdown.swift
 ├── Shared/
@@ -317,7 +318,7 @@ firebase/
 
 Ten phases, ordered by dependency. After each one the app builds, launches, and does something real end to end.
 
-All ten are built on dummy data (see Status). Phases 2 and 3 are also live on Firebase and describe what shipped. Phases 4 to 10 describe their Firebase version: each one's backend work is Firestore collections, security rules, and rules tests in `firebase/tests/`, plus the Firebase service that replaces `BackendNotBuiltService` for its protocols.
+All ten are built on dummy data and live on Firebase, except AI search (see Status). Each phase's backend work is Firestore collections, security rules, and rules tests in `firebase/tests/`, plus its Firebase service. Where a phase below differs from what shipped (notifications, phone and identity checks, meetups), Status wins.
 
 ---
 
@@ -574,6 +575,8 @@ All ten are built on dummy data (see Status). Phases 2 and 3 are also live on Fi
 
 ### Phase 6: Chat, notifications, completing exchanges, own profile (completes MVP1)
 
+> Shipped without notifications: by decision, Passdown sends none, push or local. Activity and chats update while the app is open.
+
 **Goal:** Once anything is accepted, the two parties chat in real time. Everyone affected gets notified. The seller marks Passed Down, which closes every item in the trade and raises both exchange counts. Profile shows real stats. The full MVP1 lifecycle works end to end.
 
 **Scope**
@@ -627,6 +630,8 @@ All ten are built on dummy data (see Status). Phases 2 and 3 are also live on Fi
 ---
 
 ### Phase 7: Community members and per-listing visibility (MVP2, part 1)
+
+> Shipped differently: community members join with a student's invite link and a moderator's approval in the Firebase console, instead of phone and identity checks (Status, Q7).
 
 **Goal:** Local community members join with phone and identity verification and see only listings students opened to them. Students choose Campus Only or Campus + Community per listing. (MVP2 Tasks 1, 2, 3. Flows 1 and 2. M8.)
 

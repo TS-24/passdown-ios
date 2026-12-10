@@ -78,6 +78,15 @@ final class CommunityVerifyViewModel: ObservableObject {
         }
     }
 
+    /// Return on the password field does what the step's button does.
+    func submitAccount() async {
+        if step == .signIn {
+            await signIn()
+        } else {
+            await createAccount()
+        }
+    }
+
     func createAccount() async {
         guard canSubmitAccount, let invite else { return }
         await run {

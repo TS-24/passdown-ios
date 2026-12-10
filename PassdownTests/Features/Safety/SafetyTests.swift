@@ -144,7 +144,7 @@ struct ProfileViewModelTests {
     /// Live mode has profiles before it has ratings, so the stats can't wait on exchanges to rate.
     @Test func statsLoadWhenExchangesToRateFail() async {
         let backend = DummyBackend()
-        let viewModel = ProfileViewModel(user: UserSummary(PreviewData.jordan), profileService: backend, safetyService: BackendNotBuiltService(), savedSearchService: backend, offerService: backend)
+        let viewModel = ProfileViewModel(user: UserSummary(PreviewData.jordan), profileService: backend, safetyService: OfflineSafetyService(), savedSearchService: backend, offerService: backend)
 
         await viewModel.load()
 
@@ -152,4 +152,10 @@ struct ProfileViewModelTests {
         #expect(viewModel.exchangesToRate.isEmpty)
         #expect(viewModel.didFail == false)
     }
+}
+
+private struct OfflineSafetyService: SafetyServiceProtocol {
+    func unratedExchanges() async throws -> [OfferSummary] { throw URLError(.notConnectedToInternet) }
+    func rate(offerID: UUID, stars: Int, feedback: String) async throws -> PublicProfile { throw URLError(.notConnectedToInternet) }
+    func report(_ report: ReportDraft) async throws { throw URLError(.notConnectedToInternet) }
 }

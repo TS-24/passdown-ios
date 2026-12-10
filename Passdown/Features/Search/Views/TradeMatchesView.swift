@@ -53,12 +53,6 @@ struct TradeMatchesView: View {
         switch viewModel.state {
         case .loading:
             ProgressView().frame(maxWidth: .infinity)
-        case .failed(.notBuiltYet):
-            StateView(
-                kind: .empty, title: "Trade matches aren't built yet",
-                message: "Finding trades for your item hasn't been connected to the server yet.",
-                systemImage: "hammer"
-            )
         case .failed:
             StateView(kind: .error, title: "Couldn't find matches", message: "Check your connection and try again.", actionTitle: "Retry") {
                 Task { await viewModel.load() }

@@ -108,11 +108,12 @@ extension XCUIApplication {
         buttons["Continue"].tap()
     }
 
-    /// iOS offers to save the password once the password screen is gone, and its sheet takes the next tap.
+    /// iOS offers to save the password once the password screen is gone, and its sheet takes the next
+    /// tap. It can take several seconds to slide in.
     @MainActor
-    func declineSavingThePassword(timeout: TimeInterval = 3) {
+    func declineSavingThePassword() {
         let notNow = buttons["Not Now"]
-        guard notNow.waitForExistence(timeout: timeout) else { return }
+        guard notNow.waitForExistence(timeout: 8) else { return }
         // The sheet ignores a tap that lands while it's still sliding in.
         for _ in 0..<3 where notNow.exists {
             notNow.tap()

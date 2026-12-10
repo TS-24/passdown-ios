@@ -109,6 +109,20 @@ struct CommunityVerifyViewModelTests {
         #expect(viewModel.step == .pending)
     }
 
+    @Test func returnOnThePasswordSubmitsOnlyWhenTheFormIsReady() async {
+        let viewModel = makeViewModel(inviteCode: DummySeed.Invites.open)
+        await viewModel.lookUpInvite()
+        viewModel.email = "dana@example.com"
+        viewModel.password = "short"
+
+        await viewModel.submitAccount()
+        #expect(viewModel.step == .account)
+
+        viewModel.password = "correct horse"
+        await viewModel.submitAccount()
+        #expect(viewModel.step == .checkInbox)
+    }
+
     @Test func schoolEmailsSignUpAsStudents() async {
         let viewModel = makeViewModel(inviteCode: DummySeed.Invites.open)
         await viewModel.lookUpInvite()

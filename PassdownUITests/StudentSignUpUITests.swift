@@ -29,6 +29,8 @@ final class StudentSignUpUITests: DummyDataUITestCase {
         emailField.tap()
         emailField.typeText("ava@northlake.edu")
 
+        // With the keyboard up, the link sits under the Continue bar until the form scrolls.
+        app.staticTexts["Sign in with your school email"].swipeUp()
         app.buttons["Forgot password?"].tap()
 
         let confirmation = app.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "link to reset")).firstMatch

@@ -61,3 +61,12 @@ struct AppServicesTests {
         #expect(listings.contains { $0.status == .active && !$0.isExpired(now: .now) })
     }
 }
+
+/// iOS ends the app the moment it opens the camera without saying why it needs it.
+struct InfoPlistTests {
+    @Test func explainsTheCamera() throws {
+        let reason = try #require(Bundle.main.object(forInfoDictionaryKey: "NSCameraUsageDescription") as? String)
+        #expect(!reason.isEmpty)
+    }
+}
+
