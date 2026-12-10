@@ -26,6 +26,7 @@ struct FirebaseBackend: Sendable {
     let safety: FirebaseSafetyService
     let search: FirebaseSearchService
     let savedSearches: FirebaseSavedSearchService
+    let community: FirebaseCommunityService
 
     init(app: FirebaseApp) {
         let auth = Auth.auth(app: app)
@@ -48,6 +49,9 @@ struct FirebaseBackend: Sendable {
         )
         search = FirebaseSearchService(auth: auth, firestore: firestore, campuses: campus, feed: feed, blocks: blocks)
         savedSearches = FirebaseSavedSearchService(auth: auth, firestore: firestore, campuses: campus, blocks: blocks)
+        community = FirebaseCommunityService(
+            auth: auth, firestore: firestore, campuses: campus, profiles: profile, authService: self.auth
+        )
     }
 
     /// The live project, configured from GoogleService-Info.plist.

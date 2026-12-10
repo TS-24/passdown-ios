@@ -11,8 +11,12 @@ struct PassdownApp: App {
                 .environment(sessionViewModel)
                 .environment(router)
                 .onOpenURL { url in
-                    guard let route = DeepLinkRouter.route(from: url) else { return }
-                    router.open(route)
+                    if let code = DeepLinkRouter.inviteCode(from: url) {
+                        // Invites are for joining, so a signed-in person has nothing to open.
+                        if sessionViewModel.state == .signedOut { router.openInvite(code: code) }
+                    } else if let route = DeepLinkRouter.route(from: url) {
+                        router.open(route)
+                    }
                 }
                 .task {
                     #if DEBUG

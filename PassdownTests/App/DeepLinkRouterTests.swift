@@ -5,6 +5,12 @@ import Testing
 struct DeepLinkRouterTests {
     private let id = UUID()
 
+    @Test func inviteLinksCarryTheirCode() throws {
+        #expect(DeepLinkRouter.inviteCode(from: try #require(URL(string: "passdown://invite/passdwn234"))) == "PASSDWN234")
+        #expect(DeepLinkRouter.inviteCode(from: try #require(URL(string: "passdown://invite/OOPS"))) == nil)
+        #expect(DeepLinkRouter.route(from: try #require(URL(string: "passdown://invite/PASSDWN234"))) == nil)
+    }
+
     @Test func parsesEachRoute() throws {
         let cases: [(String, Route)] = [
             ("passdown://offer-board/\(id.uuidString)", .offerBoard(listingID: id)),

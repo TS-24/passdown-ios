@@ -460,6 +460,71 @@ struct FirebaseServicesTests {
         return draft.listingID
     }
 
+    /// Ava invites Dana, who waits for a moderator, then sees only what students share with the community.
+    @Test func invitedMemberWaitsForApprovalThenSeesOnlySharedListings() async throws {
+        let services = AppServices.live(firebase: backend)
+        let ava = try await signUpStudentWithEmail(firstName: "Ava")
+        var shared = makeDraft(title: "Shared \(UUID().uuidString.prefix(6))", category: .furniture)
+        shared.options = [.free]
+        shared.visibility = .campusPlusCommunity
+        _ = try await backend.listing.createListing(shared)
+        let campusOnlyTitle = "Campus only \(UUID().uuidString.prefix(6))"
+        _ = try await post(campusOnlyTitle)
+        let invite = try await services.community.createInvite()
+        try await backend.auth.signOut()
+
+        #expect(try await services.community.invitePreview(code: invite.code).inviterName == "Ava L.")
+        let email = "dana.\(UUID().uuidString.prefix(8).lowercased())@example.com"
+        #expect(try await services.community.signUp(inviteCode: invite.code, email: email, password: password) == .needsEmailVerification)
+        try await AuthEmulator.tapVerificationLink(sentTo: email)
+        #expect(try await backend.auth.checkEmailVerification() == .signedIn(nil))
+        let dana = try await services.community.completeCommunityProfile(inviteCode: invite.code, firstName: "Dana", lastInitial: "K")
+        #expect(dana.verification == .pending)
+        await #expect(throws: (any Error).self) {
+            try await services.feed.feed(FeedRequest(limit: 50))
+        }
+
+        // A moderator approves Dana in the console.
+        let danaUID = try #require(await backend.profile.uid(for: dana.id))
+        try await FirestoreEmulatorAdmin.set(["verification": ["stringValue": "community"]], in: "profiles/\(danaUID)")
+        #expect(try await services.community.refreshApprovalStatus().verification == .community)
+        let titles = try await services.feed.feed(FeedRequest(limit: 100)).items.map(\.listing.title)
+        #expect(titles.contains(shared.title))
+        #expect(!titles.contains(campusOnlyTitle))
+        await #expect(throws: CommunityError.inviteUsed) {
+            try await services.community.invitePreview(code: invite.code)
+        }
+
+        // Dana claims the shared listing; Ava stops sharing it, which closes the claim.
+        let claim = try await services.offers.submitOffer(OfferDraft(listingID: shared.listingID, kind: .claim))
+        try await signIn(ava.email)
+        #expect(try await services.community.setVisibility(.campusOnly, listingID: shared.listingID).visibility == .campusOnly)
+        let offers = try await FirestoreEmulatorAdmin.stringFields(ofDocumentsIn: "offers")
+        #expect(offers.first { $0["id"] == claim.id.uuidString }?["status"] == "closed")
+
+        // Back on the sign-in screen, Dana's email signs in without creating anything new.
+        guard case .signedIn(let signedIn?) = try await backend.auth.signIn(email: email, password: password) else {
+            Issue.record("Dana should sign back in")
+            return
+        }
+        #expect(signedIn.role == .community)
+    }
+
+    @Test func studentsGetTwoInvitesAMonth() async throws {
+        let services = AppServices.live(firebase: backend)
+        _ = try await signUpStudent(firstName: "Ava")
+        let first = try await services.community.createInvite()
+        _ = try await services.community.createInvite()
+
+        await #expect(throws: CommunityError.noInvitesLeft) {
+            try await services.community.createInvite()
+        }
+        try await services.community.revokeInvite(code: first.code)
+        let list = try await services.community.myInvites()
+        #expect(list.invites.count == 1)
+        #expect(list.remainingThisMonth == 0)
+    }
+
     @Test func deletingPhotosRemovesTheUploads() async throws {
         _ = try await signUpStudent(firstName: "Ava")
         let listingID = UUID()

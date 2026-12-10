@@ -12,6 +12,7 @@ struct OnboardingFlowView: View {
     let entry: Entry
 
     @Environment(SessionViewModel.self) private var session
+    @Environment(NavigationRouter.self) private var router
     @StateObject private var viewModel: OnboardingViewModel
 
     init(
@@ -29,6 +30,10 @@ struct OnboardingFlowView: View {
                 .navigationDestination(for: OnboardingViewModel.Step.self) { step in
                     destination(for: step)
                 }
+        }
+        .onChange(of: router.pendingInviteCode, initial: true) {
+            guard let code = router.consumeInviteCode() else { return }
+            viewModel.openInvite(code: code)
         }
     }
 
@@ -49,7 +54,9 @@ struct OnboardingFlowView: View {
             AccountTypeView(onStudent: viewModel.chooseStudent, onCommunity: viewModel.chooseCommunity)
         case .community:
             CommunityVerifyView(
-                viewModel: CommunityVerifyViewModel(communityService: AppServices.shared.community),
+                viewModel: CommunityVerifyViewModel(
+                    communityService: AppServices.shared.community, authService: AppServices.shared.auth, inviteCode: viewModel.inviteCode
+                ),
                 onFinished: session.didSignIn
             )
         case .email:
@@ -59,9 +66,17 @@ struct OnboardingFlowView: View {
         case .profile:
             ProfileSetupView(viewModel: viewModel)
         case .verified:
-            VerifiedView(firstName: viewModel.profile?.firstName ?? "") {
-                if let profile = viewModel.profile {
-                    session.didSignIn(profile)
+            if let profile = viewModel.profile, profile.role == .community {
+                // A community member who signed in here sees their approval status instead.
+                CommunityVerifyView(
+                    viewModel: CommunityVerifyViewModel(communityService: AppServices.shared.community, authService: AppServices.shared.auth, resuming: profile),
+                    onFinished: session.didSignIn
+                )
+            } else {
+                VerifiedView(firstName: viewModel.profile?.firstName ?? "") {
+                    if let profile = viewModel.profile {
+                        session.didSignIn(profile)
+                    }
                 }
             }
         }
@@ -71,11 +86,13 @@ struct OnboardingFlowView: View {
 #Preview("Light") {
     OnboardingFlowView(entry: .welcome, authService: MockAuthService(), profileService: MockProfileService())
         .environment(SessionViewModel(authService: MockAuthService(), profileService: MockProfileService()))
+        .environment(NavigationRouter())
 }
 
 #Preview("Dark") {
     OnboardingFlowView(entry: .welcome, authService: MockAuthService(), profileService: MockProfileService())
         .environment(SessionViewModel(authService: MockAuthService(), profileService: MockProfileService()))
+        .environment(NavigationRouter())
         .preferredColorScheme(.dark)
 }
 

@@ -6,7 +6,7 @@ extension DummyBackend: OfferServiceProtocol {
         let bidder = try requireCurrentUser()
         let listing = listings[try listingIndex(draft.listingID)]
         guard isVisible(listing) else { throw DummyBackendError.notFound }
-        if bidder.role == .community && bidder.verification != .community { throw CommunityError.notVerified }
+        if bidder.role == .community && bidder.verification != .community { throw CommunityError.notApproved }
         let ownListings = listings.filter { $0.ownerID == bidder.id }
         let errors = OfferRules.validate(draft, listing: listing, bidderID: bidder.id, bidderRole: bidder.role, bidderListings: ownListings, now: .now)
         guard errors.isEmpty else { throw OfferError.invalid(errors) }

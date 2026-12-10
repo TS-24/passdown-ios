@@ -44,87 +44,161 @@ struct CommunityRulesTests {
     }
 }
 
+/// Dana joins with Jordan's open invite and waits for a moderator.
+private func joinWithOpenInvite(_ backend: DummyBackend) async throws {
+    _ = try await backend.signUp(inviteCode: DummySeed.Invites.open, email: "dana@example.com", password: "correct horse")
+    _ = try await backend.checkEmailVerification()
+    _ = try await backend.completeCommunityProfile(inviteCode: DummySeed.Invites.open, firstName: "Dana", lastInitial: "K")
+}
+
 @MainActor
 struct CommunityVerifyViewModelTests {
-    @Test func phoneStepValidatesUSNumber() {
-        let viewModel = CommunityVerifyViewModel(communityService: DummyBackend())
-        for valid in ["(555) 014-2186", "+1 555 014 2186", "5550142186"] {
-            viewModel.phone = valid
-            #expect(viewModel.isPhoneValid, "\(valid) should be valid")
-        }
-        for invalid in ["555-1234", "(155) 014-2186", "+44 20 7946 0958", ""] {
-            viewModel.phone = invalid
-            #expect(!viewModel.isPhoneValid, "\(invalid) should be invalid")
-        }
+    private func makeViewModel(inviteCode: String = "") -> CommunityVerifyViewModel {
+        let backend = DummyBackend()
+        return CommunityVerifyViewModel(communityService: backend, authService: backend, inviteCode: inviteCode)
     }
 
-    @Test func newMemberGoesPhoneCodeProfileIdentity() async {
-        let viewModel = CommunityVerifyViewModel(communityService: DummyBackend())
-        viewModel.phone = "(617) 555-0199"
-        await viewModel.sendCode()
-        #expect(viewModel.step == .code)
+    @Test func inviteCodeShowsWhoInvitedYou() async {
+        let viewModel = makeViewModel()
+        viewModel.inviteCode = " passdwn-234 "
+        #expect(viewModel.canLookUpInvite)
 
-        viewModel.code = "123456"
-        await viewModel.verifyCode()
+        await viewModel.lookUpInvite()
+
+        #expect(viewModel.step == .account)
+        #expect(viewModel.invite == InvitePreview(code: "PASSDWN234", inviterName: "Jordan M.", campusName: "Northlake University"))
+    }
+
+    @Test func unknownCodeSaysSo() async {
+        let viewModel = makeViewModel()
+        viewModel.inviteCode = "ABCDEFGH23"
+
+        await viewModel.lookUpInvite()
+
+        #expect(viewModel.step == .invite)
+        #expect(viewModel.error == .inviteNotFound)
+    }
+
+    @Test func inviteLinkLooksItselfUp() async {
+        let viewModel = makeViewModel(inviteCode: DummySeed.Invites.open)
+
+        await viewModel.lookUpLinkedInvite()
+
+        #expect(viewModel.step == .account)
+    }
+
+    @Test func newMemberConfirmsEmailNamesThemselvesThenWaits() async {
+        let viewModel = makeViewModel(inviteCode: DummySeed.Invites.open)
+        await viewModel.lookUpInvite()
+        viewModel.email = "Dana@Example.com"
+        viewModel.password = "correct horse"
+
+        await viewModel.createAccount()
+        #expect(viewModel.step == .checkInbox)
+
+        await viewModel.checkVerification()
         #expect(viewModel.step == .profile)
 
         viewModel.firstName = "Dana"
-        viewModel.lastInitial = "K"
+        viewModel.lastInitial = "k"
         await viewModel.saveProfile()
-        #expect(viewModel.step == .identity)
-    }
-
-    @Test func pendingStatusShowsCheckStatus() async {
-        let backend = DummyBackend()
-        let viewModel = CommunityVerifyViewModel(communityService: backend)
-        await signUp(viewModel)
-
-        await viewModel.completeIdentityCheck(.pending)
         #expect(viewModel.step == .pending)
+        #expect(viewModel.profile?.verification == .pending)
 
         await viewModel.checkStatus()
         #expect(viewModel.step == .pending)
     }
 
-    @Test func approvedShowsVerifiedAndDeclinedOffersRetry() async {
-        let approved = CommunityVerifyViewModel(communityService: DummyBackend())
-        await signUp(approved)
-        await approved.completeIdentityCheck(.approved)
-        #expect(approved.step == .verified)
-        #expect(approved.profile?.verification == .community)
+    @Test func schoolEmailsSignUpAsStudents() async {
+        let viewModel = makeViewModel(inviteCode: DummySeed.Invites.open)
+        await viewModel.lookUpInvite()
+        viewModel.email = "dana@northlake.edu"
+        viewModel.password = "correct horse"
 
-        let declined = CommunityVerifyViewModel(communityService: DummyBackend())
-        await signUp(declined)
-        await declined.completeIdentityCheck(.declined)
-        #expect(declined.step == .failed)
+        await viewModel.createAccount()
+
+        #expect(viewModel.step == .account)
+        #expect(viewModel.error == .useStudentSignUp)
     }
 
-    @Test func existingVerifiedMemberSkipsToVerified() async {
-        let viewModel = CommunityVerifyViewModel(communityService: DummyBackend())
-        viewModel.phone = "(555) 014-2186"
-        await viewModel.sendCode()
-        viewModel.code = "123456"
-        await viewModel.verifyCode()
+    @Test func approvedMemberSignsInStraightToVerified() async {
+        let viewModel = makeViewModel()
+        viewModel.chooseSignIn()
+        viewModel.email = DummySeed.Cast.lindaEmail
+        viewModel.password = "correct horse"
+
+        await viewModel.signIn()
 
         #expect(viewModel.step == .verified)
         #expect(viewModel.profile?.firstName == "Linda")
     }
 
-    private func signUp(_ viewModel: CommunityVerifyViewModel) async {
-        viewModel.phone = "(617) 555-0199"
-        await viewModel.sendCode()
-        viewModel.code = "123456"
-        await viewModel.verifyCode()
-        viewModel.firstName = "Dana"
-        viewModel.lastInitial = "K"
-        await viewModel.saveProfile()
+    @Test func resumingAPendingMemberShowsTheWait() {
+        let linda = DummySeed.Cast.linda
+        let pending = Profile(id: linda.id, campusID: linda.campusID, role: .community, firstName: "Linda", lastInitial: "R", classYear: nil, verification: .pending)
+        let backend = DummyBackend()
+
+        let viewModel = CommunityVerifyViewModel(communityService: backend, authService: backend, resuming: pending)
+
+        #expect(viewModel.step == .pending)
+        #expect(viewModel.progressStep == 3)
+    }
+}
+
+@MainActor
+struct InviteViewModelTests {
+    @Test func loadShowsInvitesAndWhatsLeftThisMonth() async {
+        let viewModel = InviteViewModel(communityService: DummyBackend())
+
+        await viewModel.load()
+
+        #expect(viewModel.loadState == .loaded)
+        #expect(viewModel.invites.map(\.code) == [DummySeed.Invites.open])
+        #expect(viewModel.invites.first?.status == .waiting)
+        #expect(viewModel.remainingThisMonth == 2)
+    }
+
+    @Test func eachInviteUsesOneOfTwo() async {
+        let viewModel = InviteViewModel(communityService: DummyBackend())
+        await viewModel.load()
+
+        await viewModel.createInvite()
+        #expect(viewModel.newInvite.map { Invite.isWellFormed($0.code) } == true)
+        #expect(viewModel.remainingThisMonth == 1)
+
+        await viewModel.createInvite()
+        #expect(viewModel.remainingThisMonth == 0)
+        #expect(!viewModel.canCreate)
+        #expect(viewModel.invites.count == 3)
+    }
+
+    @Test func revokingRemovesAnUnusedInvite() async throws {
+        let backend = DummyBackend()
+        let viewModel = InviteViewModel(communityService: backend)
+        await viewModel.load()
+
+        await viewModel.revoke(try #require(viewModel.invites.first))
+
+        #expect(viewModel.invites.isEmpty)
+        #expect(try await backend.myInvites().invites.isEmpty)
+    }
+
+    @Test func aRedeemedInviteNamesWhoJoined() async throws {
+        let backend = DummyBackend()
+        try await joinWithOpenInvite(backend)
+        _ = try await backend.signIn(email: "jordan@northlake.edu", password: "correct horse")
+        let viewModel = InviteViewModel(communityService: backend)
+
+        await viewModel.load()
+
+        #expect(viewModel.invites.first?.status == .joined(name: "Dana K."))
     }
 }
 
 /// The dummy backend's copy of the plan's community RLS rules.
 struct DummyBackendCommunityTests {
     private func signInAsLinda(_ backend: DummyBackend) async throws {
-        _ = try await backend.verifyPhoneCode(phone: DummySeed.Cast.lindaPhone, code: "123456")
+        _ = try await backend.signIn(email: DummySeed.Cast.lindaEmail, password: "correct horse")
     }
 
     @Test func communityCannotSeeCampusOnly() async throws {
@@ -149,12 +223,40 @@ struct DummyBackendCommunityTests {
         #expect(items.allSatisfy { $0.listing.visibility == .campusPlusCommunity })
     }
 
-    @Test func unverifiedCommunitySeesNothing() async throws {
+    @Test func membersWaitingForApprovalSeeNothing() async throws {
         let backend = DummyBackend()
-        _ = try await backend.verifyPhoneCode(phone: "+16175550199", code: "123456")
-        _ = try await backend.completeCommunityProfile(firstName: "Dana", lastInitial: "K")
+        try await joinWithOpenInvite(backend)
 
         #expect(try await backend.feed(FeedRequest(limit: 100)).items.isEmpty)
+    }
+
+    @Test func studentsGetTwoInvitesAMonth() async throws {
+        let backend = DummyBackend()
+        _ = try await backend.createInvite()
+        _ = try await backend.createInvite()
+
+        await #expect(throws: CommunityError.noInvitesLeft) {
+            try await backend.createInvite()
+        }
+        #expect(try await backend.myInvites().remainingThisMonth == 0)
+    }
+
+    @Test func anInviteWorksOnce() async throws {
+        let backend = DummyBackend()
+        try await joinWithOpenInvite(backend)
+
+        await #expect(throws: CommunityError.inviteUsed) {
+            try await backend.invitePreview(code: DummySeed.Invites.open)
+        }
+    }
+
+    @Test func communityMembersCantInvite() async throws {
+        let backend = DummyBackend()
+        try await signInAsLinda(backend)
+
+        await #expect(throws: CommunityError.studentsOnly) {
+            try await backend.createInvite()
+        }
     }
 
     @Test func communityOfferCashOnly() async throws {

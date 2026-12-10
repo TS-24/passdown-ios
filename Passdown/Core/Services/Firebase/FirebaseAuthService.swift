@@ -11,8 +11,20 @@ struct FirebaseAuthService: AuthServiceProtocol, @unchecked Sendable {
 
     func signIn(email: String, password: String) async throws -> SignInResult {
         do {
-            // Checked first so no Firebase account is ever created for a non-campus address.
-            guard try await campuses.campusID(forEmail: email) != nil else { throw AuthError.domainNotAllowed }
+            // Only campus emails create accounts here. Community members join through an invite,
+            // then sign back in here like anyone else.
+            let user = try await campuses.campusID(forEmail: email) != nil
+                ? createAccountOrSignIn(email: email, password: password)
+                : signInWithoutCreating(email: email, password: password)
+            return try await result(for: user, sendingVerificationEmail: true)
+        } catch {
+            throw Self.mapped(error)
+        }
+    }
+
+    /// For community members, whose invite the community service has already checked.
+    func signUpInvitedMember(email: String, password: String) async throws -> SignInResult {
+        do {
             let user = try await createAccountOrSignIn(email: email, password: password)
             return try await result(for: user, sendingVerificationEmail: true)
         } catch {
@@ -65,6 +77,16 @@ struct FirebaseAuthService: AuthServiceProtocol, @unchecked Sendable {
             return try await auth.createUser(withEmail: email, password: password).user
         } catch let error as NSError where error.domain == AuthErrorDomain && error.code == AuthErrorCode.emailAlreadyInUse.rawValue {
             return try await auth.signIn(withEmail: email, password: password).user
+        }
+    }
+
+    /// With email enumeration protection on, a wrong password and an unknown email look the same.
+    private func signInWithoutCreating(email: String, password: String) async throws -> User {
+        do {
+            return try await auth.signIn(withEmail: email, password: password).user
+        } catch let error as NSError where error.domain == AuthErrorDomain
+            && [AuthErrorCode.invalidCredential.rawValue, AuthErrorCode.userNotFound.rawValue, AuthErrorCode.wrongPassword.rawValue].contains(error.code) {
+            throw AuthError.domainNotAllowed
         }
     }
 

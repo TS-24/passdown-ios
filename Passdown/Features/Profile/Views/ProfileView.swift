@@ -62,9 +62,14 @@ struct ProfileView: View {
                     }
                 }
                 Section {
-                    SettingsRow(systemImage: "checkmark.shield", title: viewModel.user.verification == .community ? "Community verified" : "Campus verified", subtitle: viewModel.user.verification == .community ? "Phone and identity confirmed" : "School email confirmed")
+                    SettingsRow(systemImage: "checkmark.shield", title: viewModel.user.verification == .community ? "Community verified" : "Campus verified", subtitle: viewModel.user.verification == .community ? "Invited by a student, approved by Passdown" : "School email confirmed")
                     NavigationLink(value: SavedSearchesRoute()) {
                         SettingsRow(systemImage: "bookmark", title: "Saved searches", subtitle: "New listings that match your searches")
+                    }
+                    if viewer.role == .student {
+                        NavigationLink(value: InviteRoute()) {
+                            SettingsRow(systemImage: "person.badge.plus", title: "Invite a neighbor", subtitle: "Two invites a month for people off campus")
+                        }
                     }
                 } header: {
                     Text("Trust & access").foregroundStyle(Color.muted)
@@ -102,6 +107,9 @@ struct ProfileView: View {
                     viewerID: viewer.id,
                     services: services
                 )
+            }
+            .navigationDestination(for: InviteRoute.self) { _ in
+                InviteView(viewModel: InviteViewModel(communityService: services.community))
             }
             .navigationDestination(for: ProfileRoute.self) { route in
                 profileDestination(route)
@@ -379,6 +387,7 @@ private struct NeedsResponseRow: View {
 }
 
 private struct SavedSearchesRoute: Hashable {}
+private struct InviteRoute: Hashable {}
 
 /// An icon, a title, and a line of detail, like Figma's `settings-row`.
 struct SettingsRow: View {

@@ -18,7 +18,9 @@ actor DummyBackend {
     var campus: Campus
     var profiles: [UUID: Profile]
     var emails: [String: UUID]
-    var phones: [String: UUID]
+    var invites: [String: DummyInvite]
+    /// Invites each student created, by UTC month, as the rules count them.
+    var inviteQuotas: [UUID: DummyInviteQuota] = [:]
     var listings: [Listing]
     var photoURLs: [String: URL]
     var offers: [Offer]
@@ -44,7 +46,7 @@ actor DummyBackend {
         campus = seed.campus
         profiles = Dictionary(uniqueKeysWithValues: seed.profiles.map { ($0.id, $0) })
         emails = seed.emails
-        phones = seed.phones
+        invites = Dictionary(uniqueKeysWithValues: seed.invites.map { ($0.code, $0) })
         listings = seed.listings
         photoURLs = seed.photoURLs
         offers = seed.offers
@@ -86,17 +88,22 @@ actor DummyBackend {
 // MARK: - Auth and profile
 
 extension DummyBackend: AuthServiceProtocol {
-    /// Any password works. A seeded student signs straight in; anyone else confirms their email first.
+    /// Any password works. A known email signs straight in; a new school email confirms first. Other
+    /// emails only sign in, since community members join through an invite.
     func signIn(email: String, password: String) async throws -> SignInResult {
-        // Any school address works, not just the seeded campus's domain.
-        let domain = email.lowercased().split(separator: "@").last.map(String.init) ?? ""
-        guard email.contains("@"), domain.hasSuffix(".edu"), domain.count > ".edu".count else { throw AuthError.domainNotAllowed }
-        if let userID = emails[email], let profile = profiles[userID] {
+        if let userID = emails[email] {
             currentUserID = userID
-            return .signedIn(profile)
+            return .signedIn(profiles[userID])
         }
+        guard Self.isSchoolEmail(email) else { throw AuthError.domainNotAllowed }
         unconfirmedEmail = email
         return .needsEmailVerification
+    }
+
+    /// Any school address works, not just the seeded campus's domain.
+    static func isSchoolEmail(_ email: String) -> Bool {
+        let domain = email.lowercased().split(separator: "@").last.map(String.init) ?? ""
+        return email.contains("@") && domain.hasSuffix(".edu") && domain.count > ".edu".count
     }
 
     func resendVerificationEmail() async throws {}

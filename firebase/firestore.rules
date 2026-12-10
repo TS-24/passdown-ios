@@ -8,8 +8,21 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    function myProfile() {
+      return get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data;
+    }
+
     function myCampusID() {
-      return get(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.campus_id;
+      return myProfile().campus_id;
+    }
+
+    function isStudent() {
+      return myProfile().role == 'student';
+    }
+
+    // Students, and community members a moderator approved in the console.
+    function isApproved() {
+      return isStudent() || myProfile().verification == 'community';
     }
 
     // Rules can't filter a query, so lists drop blocked people on device. Reading one of their
@@ -63,6 +76,7 @@ service cloud.firestore {
         && data.available_until is timestamp
         && (bidDeadline == null || (bidDeadline is timestamp && bidDeadline < data.available_until))
         && (data.get('trade_interests', null) == null || data.trade_interests is string)
+        && data.visibility in ['campus_only', 'campus_plus_community']
         // The create flow takes up to 20 photos (the client's ListingDraft.maxPhotoCount).
         && (data.get('listing_photos', null) == null
           || (data.listing_photos is list && data.listing_photos.size() <= 20))
@@ -90,9 +104,25 @@ service cloud.firestore {
       }
     }
 
+    // Codes stay usable for 14 days, until someone joins with them.
+    function inviteIsOpen(invite) {
+      return invite.get('redeemed_by', null) == null
+        && request.time < invite.created_at + duration.value(14, 'd');
+    }
+
+    function redeemsInvite(profile) {
+      let invitePath = /databases/$(database)/documents/invites/$(profile.invite_code);
+      let invite = get(invitePath).data;
+      return inviteIsOpen(invite)
+        && getAfter(invitePath).data.get('redeemed_by', null) == request.auth.uid
+        && profile.campus_id == invite.campus_id
+        && profile.invited_by == invite.inviter_id;
+    }
+
     match /profiles/{userID} {
+      // Members waiting for approval read only their own.
       allow read: if signedIn()
-        && (request.auth.uid == userID || resource.data.campus_id == myCampusID());
+        && (request.auth.uid == userID || (resource.data.campus_id == myCampusID() && isApproved()));
 
       // Signing up as a student: campus, role, and verification come from the verified email.
       allow create: if signedIn()
@@ -106,6 +136,20 @@ service cloud.firestore {
         && verifiedEmailBelongsTo(request.resource.data.campus_id)
         && validDisplayFields(request.resource.data);
 
+      // Joining as a community member: the same batch redeems a student's open invite, which sets the
+      // campus and inviter. The member stays pending until a moderator approves them in the console.
+      allow create: if signedIn()
+        && request.auth.uid == userID
+        && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasOnly(['id', 'campus_id', 'role', 'first_name', 'last_initial',
+            'verification', 'invite_code', 'invited_by', 'created_at'])
+        && request.resource.data.get('id', userID) == userID
+        && request.resource.data.role == 'community'
+        && request.resource.data.verification == 'pending'
+        && request.resource.data.created_at == request.time
+        && redeemsInvite(request.resource.data)
+        && validDisplayFields(request.resource.data);
+
       allow update: if signedIn()
         && request.auth.uid == userID
         && request.resource.data.diff(resource.data).affectedKeys()
@@ -113,11 +157,73 @@ service cloud.firestore {
         && validDisplayFields(request.resource.data);
     }
 
+    // Codes are random, about 50 bits, so anyone may look one up by its exact code: the invitee does
+    // before having an account. Only the inviter lists theirs.
+    match /invites/{code} {
+      allow get: if true;
+      allow list: if signedIn() && resource.data.inviter_id == request.auth.uid;
+
+      // Written with the inviter's quota in one batch, so every invite counts against it.
+      allow create: if signedIn()
+        && isStudent()
+        && code.matches('[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{10}')
+        && request.resource.data.keys().hasOnly(['inviter_id', 'inviter_name', 'campus_id', 'created_at'])
+        && request.resource.data.inviter_id == request.auth.uid
+        && request.resource.data.inviter_name == myProfile().first_name + ' ' + myProfile().last_initial + '.'
+        && request.resource.data.campus_id == myCampusID()
+        && request.resource.data.created_at == request.time
+        && getAfter(/databases/$(database)/documents/invite_quotas/$(request.auth.uid)).data.last_invite_code == code;
+
+      // Redeemed in the batch that creates the invitee's profile.
+      allow update: if signedIn()
+        && inviteIsOpen(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['redeemed_by', 'redeemed_at'])
+        && request.resource.data.redeemed_by == request.auth.uid
+        && request.resource.data.redeemed_at == request.time
+        && getAfter(/databases/$(database)/documents/profiles/$(request.auth.uid)).data.get('invite_code', null) == code;
+
+      allow delete: if signedIn()
+        && resource.data.inviter_id == request.auth.uid
+        && resource.data.get('redeemed_by', null) == null;
+    }
+
+    // Each write names the invite created in the same batch, so the count can't run ahead of them.
+    function countsNewInvite(quota) {
+      return quota.keys().hasOnly(['year', 'month', 'count', 'last_invite_code'])
+        && quota.year == request.time.year()
+        && quota.month == request.time.month()
+        && quota.count <= 2
+        && !exists(/databases/$(database)/documents/invites/$(quota.last_invite_code))
+        && existsAfter(/databases/$(database)/documents/invites/$(quota.last_invite_code));
+    }
+
+    function isThisMonth(quota) {
+      return quota.year == request.time.year() && quota.month == request.time.month();
+    }
+
+    // Invites a student created this month (UTC): two at most. Revoking one doesn't give it back.
+    match /invite_quotas/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && countsNewInvite(request.resource.data)
+        && request.resource.data.count == 1;
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && countsNewInvite(request.resource.data)
+        && ((isThisMonth(resource.data) && request.resource.data.count == resource.data.count + 1)
+          || (!isThisMonth(resource.data) && request.resource.data.count == 1));
+    }
+
     // Reserved and passed-down listings stay visible so bidders can follow them and profiles can
-    // count them; withdrawn ones are the owner's alone.
+    // count them; withdrawn ones are the owner's alone. Approved community members see only the ones
+    // shared with them, so their queries must filter on visibility.
     function listingIsVisible(listing) {
       return listing.owner_id == request.auth.uid
-        || (listing.campus_id == myCampusID() && listing.status in ['active', 'reserved', 'passed_down']);
+        || (listing.campus_id == myCampusID()
+          && listing.status in ['active', 'reserved', 'passed_down']
+          && (isStudent()
+            || (myProfile().verification == 'community' && listing.visibility == 'campus_plus_community')));
     }
 
     function listingAfter(listingID) {
@@ -159,13 +265,13 @@ service cloud.firestore {
         && !blockedBetween(resource.data.owner_id, request.auth.uid);
       allow list: if signedIn() && listingIsVisible(resource.data);
 
-      // Community visibility stays off until community access ships.
+      // Students list; community members browse and offer.
       allow create: if signedIn()
+        && isStudent()
         && request.resource.data.owner_id == request.auth.uid
         && request.resource.data.campus_id == myCampusID()
         && request.resource.data.get('id', listingID) == listingID
         && request.resource.data.status == 'active'
-        && request.resource.data.visibility == 'campus_only'
         && request.resource.data.created_at == request.time
         && request.resource.data.available_until > request.time
         && !('accepted_offer_id' in request.resource.data)
@@ -178,7 +284,7 @@ service cloud.firestore {
         && resource.data.status == 'active'
         && request.resource.data.diff(resource.data).affectedKeys()
             .hasOnly(['title', 'description', 'category', 'condition', 'options', 'price_dollars',
-              'bid_deadline', 'available_until', 'pickup_area_id', 'trade_interests', 'listing_photos'])
+              'bid_deadline', 'available_until', 'pickup_area_id', 'trade_interests', 'listing_photos', 'visibility'])
         && changedDeadlineIsAhead('available_until')
         && changedDeadlineIsAhead('bid_deadline')
         && validListing(request.resource.data);
@@ -271,7 +377,12 @@ service cloud.firestore {
         && offer.item_ids is list
         && offerFitsListing(offer, listing)
         && ownActiveItems(offer.item_ids)
-        && !blockedBetween(offer.seller_id, request.auth.uid);
+        && !blockedBetween(offer.seller_id, request.auth.uid)
+        // Approved community members offer cash on listings shared with them.
+        && (isStudent()
+          || (myProfile().verification == 'community'
+            && listing.visibility == 'campus_plus_community'
+            && offer.item_ids.size() == 0));
     }
 
     function reservedFor(listingID, offerID) {
@@ -438,14 +549,14 @@ service cloud.firestore {
     }
 
     match /ratings/{ratingID} {
-      allow read: if signedIn() && resource.data.campus_id == myCampusID();
+      allow read: if signedIn() && resource.data.campus_id == myCampusID() && isApproved();
       allow create: if signedIn() && validRating(ratingID, request.resource.data);
     }
 
     // Offers are private to their two parties, so Passed Down also writes this record for profiles to
     // count. Filed under the offer, so each exchange counts once.
     match /exchanges/{offerID} {
-      allow read: if signedIn() && resource.data.campus_id == myCampusID();
+      allow read: if signedIn() && resource.data.campus_id == myCampusID() && isApproved();
       allow create: if signedIn() && validExchange(offerID, request.resource.data);
     }
 

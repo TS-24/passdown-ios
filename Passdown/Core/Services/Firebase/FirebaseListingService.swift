@@ -21,8 +21,7 @@ struct FirebaseListingService: ListingServiceProtocol, @unchecked Sendable {
         fields["owner_id"] = uid
         fields["campus_id"] = campusID
         fields["status"] = ListingStatus.active.rawValue
-        // Community visibility stays off until community access ships; the rules enforce it too.
-        fields["visibility"] = ListingVisibility.campusOnly.rawValue
+        fields["visibility"] = (draft.visibility ?? .campusOnly).rawValue
         fields["created_at"] = FieldValue.serverTimestamp()
         let document = listingDocument(draft.listingID)
         try await document.setData(fields)

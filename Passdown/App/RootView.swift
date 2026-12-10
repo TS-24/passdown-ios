@@ -26,10 +26,10 @@ struct RootView: View {
             .background(Color.canvas)
         case .signedIn:
             MainTabView()
-        case .needsIdentity(let profile):
+        case .awaitingApproval(let profile):
             NavigationStack {
                 CommunityVerifyView(
-                    viewModel: CommunityVerifyViewModel(communityService: AppServices.shared.community, resuming: profile),
+                    viewModel: CommunityVerifyViewModel(communityService: AppServices.shared.community, authService: AppServices.shared.auth, resuming: profile),
                     onFinished: session.didSignIn
                 )
                 .toolbar {

@@ -1,7 +1,7 @@
 import FirebaseFirestore
 import Foundation
 
-/// Discover's feed: the signed-in student's campus's active listings, newest first.
+/// Discover's feed: the campus's active listings, newest first. Community members see the shared ones.
 // Firestore is documented as thread-safe but not marked Sendable.
 struct FirebaseFeedService: FeedServiceProtocol, @unchecked Sendable {
     let firestore: Firestore
@@ -13,15 +13,15 @@ struct FirebaseFeedService: FeedServiceProtocol, @unchecked Sendable {
     /// Firestore can't search text or combine these filters with the newest-first order, so each
     /// batch is filtered on device and more are fetched until the page is full.
     func feed(_ request: FeedRequest) async throws -> FeedPage {
-        async let myCampusID = campuses.campusID()
+        async let listingScope = campuses.listingScope()
         async let blockedUIDs = blocks.blockedUIDs()
-        let (campusID, blocked) = try await (myCampusID, blockedUIDs)
+        let (scope, blocked) = try await (listingScope, blockedUIDs)
         let now = Date.now
         var matching: [ListingDocument] = []
         var cursor = request.cursor
         var isExhausted = false
         while matching.count < request.limit, !isExhausted {
-            let batch = try await activeListings(campusID: campusID, after: cursor, limit: request.limit)
+            let batch = try await activeListings(in: scope, after: cursor, limit: request.limit)
             isExhausted = batch.count < request.limit
             cursor = batch.last?.cursor
             matching += batch.filter { !$0.listing.isExpired(now: now) && !blocked.contains($0.ownerUID) && request.matches($0.listing) }
@@ -39,9 +39,8 @@ struct FirebaseFeedService: FeedServiceProtocol, @unchecked Sendable {
         return item
     }
 
-    private func activeListings(campusID: String, after cursor: FeedCursor?, limit: Int) async throws -> [ListingDocument] {
-        var query = firestore.collection("listings")
-            .whereField("campus_id", isEqualTo: campusID)
+    private func activeListings(in scope: ListingScope, after cursor: FeedCursor?, limit: Int) async throws -> [ListingDocument] {
+        var query = scope.apply(to: firestore.collection("listings"))
             .whereField("status", isEqualTo: ListingStatus.active.rawValue)
             .order(by: "created_at", descending: true)
             .order(by: FieldPath.documentID(), descending: true)

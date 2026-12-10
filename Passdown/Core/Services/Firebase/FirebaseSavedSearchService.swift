@@ -68,8 +68,7 @@ struct FirebaseSavedSearchService: SavedSearchServiceProtocol, @unchecked Sendab
 
     /// Newest first, as the feed orders them, so the composite index the feed uses serves this too.
     private func listings(postedAfter date: Date, notBy uid: String) async throws -> [ListingDocument] {
-        try await firestore.collection("listings")
-            .whereField("campus_id", isEqualTo: campuses.campusID())
+        try await campuses.listingScope().apply(to: firestore.collection("listings"))
             .whereField("status", isEqualTo: ListingStatus.active.rawValue)
             .whereField("created_at", isGreaterThan: Timestamp(date: date))
             .order(by: "created_at", descending: true)

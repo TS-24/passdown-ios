@@ -29,7 +29,7 @@ enum AuthError: LocalizedError, Equatable {
         case .wrongPassword: String(localized: "That password doesn't match this email. Try again.")
         case .notVerifiedYet: String(localized: "We haven't seen you confirm yet. Tap the link in the email, then try again.")
         case .tooManyAttempts: String(localized: "Too many tries. Wait a few minutes and try again.")
-        case .domainNotAllowed: String(localized: "Use your school email, the one ending in .edu. Passdown is open to verified students.")
+        case .domainNotAllowed: String(localized: "Use your school email, the one ending in .edu. Joined with a student's invite? Check your email and password.")
         case .network: String(localized: "You're offline. Check your connection and try again.")
         case .unknown: String(localized: "Something went wrong. Please try again.")
         }
