@@ -13,7 +13,6 @@ struct DummySeed {
     let offers: [Offer]
     let chats: [Chat]
     let messages: [Message]
-    let meetupSpots: [MeetupSpot]
     let ratings: [Rating]
     let priorExchangeCounts: [UUID: Int]
     let savedSearches: [SavedSearch]
@@ -30,7 +29,6 @@ struct DummySeed {
             offers: Offers.make(now: now),
             chats: Chats.make(now: now),
             messages: Chats.messages(now: now),
-            meetupSpots: Safety.spots,
             ratings: Safety.ratings(now: now),
             priorExchangeCounts: Safety.priorExchangeCounts,
             savedSearches: [
@@ -310,15 +308,6 @@ extension DummySeed {
 
 extension DummySeed {
     enum Safety {
-        static let studentUnionLobbyID = uuid("77777777-7777-4777-8777-000000000001")
-
-        /// Suggested public places. Suggestions only, not institutional approval.
-        static let spots = [
-            MeetupSpot(id: studentUnionLobbyID, name: "Student Union lobby", lat: 42.3590, lng: -71.0940, note: "Open until 10 PM"),
-            MeetupSpot(id: uuid("77777777-7777-4777-8777-000000000002"), name: "Campus police parking lot", lat: 42.3612, lng: -71.0921, note: "Well lit, open 24 hours"),
-            MeetupSpot(id: uuid("77777777-7777-4777-8777-000000000003"), name: "Main Library entrance", lat: 42.3598, lng: -71.0958, note: "Busy until 9 PM"),
-        ]
-
         /// Marcus and Sam have a track record from before the story starts; Noah already rated Jordan.
         static let priorExchangeCounts: [UUID: Int] = [Cast.marcus.id: 10, Cast.sam.id: 5, Cast.priya.id: 3]
 

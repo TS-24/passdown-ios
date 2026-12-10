@@ -1,37 +1,5 @@
 import Foundation
 
-/// A suggested public place to meet, curated per campus.
-struct MeetupSpot: Codable, Identifiable, Sendable, Hashable {
-    let id: UUID
-    let name: String
-    let lat: Double
-    let lng: Double
-    /// "Open until 10 PM", "Well lit".
-    let note: String
-}
-
-enum MeetupStatus: String, Codable, Sendable, Hashable {
-    case proposed, confirmed, declined
-}
-
-struct Meetup: Codable, Identifiable, Sendable, Hashable {
-    let id: UUID
-    let chatID: UUID
-    let spotID: UUID
-    let proposedAt: Date
-    let proposedBy: UUID
-    var status: MeetupStatus
-
-    enum CodingKeys: String, CodingKey {
-        case id
-        case chatID = "chat_id"
-        case spotID = "spot_id"
-        case proposedAt = "proposed_at"
-        case proposedBy = "proposed_by"
-        case status
-    }
-}
-
 struct Rating: Codable, Identifiable, Sendable, Hashable {
     static let starRange = 1...5
     static let maxFeedbackLength = 280
@@ -64,7 +32,7 @@ struct ReportDraft: Sendable, Equatable {
 }
 
 enum SafetyError: LocalizedError, Equatable {
-    case ratingNotAllowed, alreadyRated, invalidStars, blocked, meetupInPast
+    case ratingNotAllowed, alreadyRated, invalidStars, blocked
 
     var errorDescription: String? {
         switch self {
@@ -72,16 +40,11 @@ enum SafetyError: LocalizedError, Equatable {
         case .alreadyRated: String(localized: "You've already rated this exchange.")
         case .invalidStars: String(localized: "Pick 1 to 5 stars.")
         case .blocked: String(localized: "You can't message this person.")
-        case .meetupInPast: String(localized: "Pick a time that hasn't passed.")
         }
     }
 }
 
 protocol SafetyServiceProtocol: Sendable {
-    func meetupSpots() async throws -> [MeetupSpot]
-    func meetup(chatID: UUID) async throws -> Meetup?
-    func proposeMeetup(chatID: UUID, spotID: UUID, at time: Date) async throws -> Meetup
-    func respondToMeetup(id: UUID, confirm: Bool) async throws -> Meetup
     /// Passed-down exchanges I took part in and haven't rated yet.
     func unratedExchanges() async throws -> [OfferSummary]
     /// Returns the rated person's updated profile.

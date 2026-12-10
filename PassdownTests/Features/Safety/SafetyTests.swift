@@ -115,18 +115,6 @@ struct DummyBackendSafetyTests {
 
         #expect(await backend.reports.count == 1)
     }
-
-    @Test func otherPartyConfirmsMeetup() async throws {
-        let backend = DummyBackend()
-        let proposed = try await backend.proposeMeetup(chatID: DummySeed.Chats.deskChatID, spotID: DummySeed.Safety.studentUnionLobbyID, at: .now.addingTimeInterval(3_600))
-        #expect(proposed.status == .proposed)
-
-        try await signIn(backend, as: "chris")
-        let confirmed = try await backend.respondToMeetup(id: proposed.id, confirm: true)
-
-        #expect(confirmed.status == .confirmed)
-        #expect(try await backend.meetup(chatID: DummySeed.Chats.deskChatID)?.status == .confirmed)
-    }
 }
 
 @MainActor

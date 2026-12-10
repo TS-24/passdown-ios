@@ -1,40 +1,7 @@
 import Foundation
 
-/// Meetups, ratings, reports, and blocks, mirroring the plan's `0007_safety` rules.
+/// Ratings, reports, and blocks, mirroring the safety rules.
 extension DummyBackend: SafetyServiceProtocol {
-    private static let autoConfirmDelay: Duration = .seconds(2)
-
-    func meetupSpots() async throws -> [MeetupSpot] {
-        meetupSpots
-    }
-
-    func meetup(chatID: UUID) async throws -> Meetup? {
-        _ = try participantChatForSafety(chatID)
-        return meetups.last { $0.chatID == chatID }
-    }
-
-    func proposeMeetup(chatID: UUID, spotID: UUID, at time: Date) async throws -> Meetup {
-        let proposer = try requireCurrentUser()
-        let chat = try participantChatForSafety(chatID)
-        guard meetupSpots.contains(where: { $0.id == spotID }) else { throw DummyBackendError.notFound }
-        guard time > .now else { throw SafetyError.meetupInPast }
-        let meetup = Meetup(id: UUID(), chatID: chatID, spotID: spotID, proposedAt: time, proposedBy: proposer.id, status: .proposed)
-        meetups.removeAll { $0.chatID == chatID }
-        meetups.append(meetup)
-        scheduleAutoConfirm(meetup, otherID: chat.participantIDs.first { $0 != proposer.id })
-        return meetup
-    }
-
-    func respondToMeetup(id: UUID, confirm: Bool) async throws -> Meetup {
-        let responder = try requireCurrentUser()
-        guard let index = meetups.firstIndex(where: { $0.id == id }), meetups[index].proposedBy != responder.id else {
-            throw DummyBackendError.notFound
-        }
-        _ = try participantChatForSafety(meetups[index].chatID)
-        meetups[index].status = confirm ? .confirmed : .declined
-        return meetups[index]
-    }
-
     func unratedExchanges() async throws -> [OfferSummary] {
         let rater = try requireCurrentUser()
         return try offers
@@ -88,31 +55,5 @@ extension DummyBackend: SafetyServiceProtocol {
 
     private func isParticipant(_ userID: UUID, in offer: Offer) -> Bool {
         offer.bidderID == userID || listings.first { $0.id == offer.listingID }?.ownerID == userID
-    }
-
-    private func participantChatForSafety(_ chatID: UUID) throws -> Chat {
-        let viewer = try requireCurrentUser()
-        guard let chat = chats.first(where: { $0.id == chatID && $0.participantIDs.contains(viewer.id) }) else {
-            throw DummyBackendError.notFound
-        }
-        return chat
-    }
-
-    /// The other person agrees a couple of seconds later, so the confirmed card shows on one device.
-    private func scheduleAutoConfirm(_ meetup: Meetup, otherID: UUID?) {
-        guard otherID != nil else { return }
-        Task {
-            do {
-                try await Task.sleep(for: Self.autoConfirmDelay)
-            } catch {
-                return
-            }
-            self.confirmIfStillProposed(meetup.id)
-        }
-    }
-
-    private func confirmIfStillProposed(_ meetupID: UUID) {
-        guard let index = meetups.firstIndex(where: { $0.id == meetupID }), meetups[index].status == .proposed else { return }
-        meetups[index].status = .confirmed
     }
 }
