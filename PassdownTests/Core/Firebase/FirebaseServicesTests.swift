@@ -460,6 +460,18 @@ struct FirebaseServicesTests {
         return draft.listingID
     }
 
+    @Test func deletingPhotosRemovesTheUploads() async throws {
+        _ = try await signUpStudent(firstName: "Ava")
+        let listingID = UUID()
+        let path = try await backend.listing.uploadPhoto(Data([0xFF, 0xD8, 0xFF]), listingID: listingID)
+        #expect(try await FirestoreEmulatorAdmin.stringFields(ofDocumentsIn: "photos").contains { $0["listing_id"] == listingID.uuidString })
+
+        try await backend.listing.deletePhotos(paths: [path])
+        try await backend.listing.deletePhotos(paths: [path])
+
+        #expect(try await !FirestoreEmulatorAdmin.stringFields(ofDocumentsIn: "photos").contains { $0["listing_id"] == listingID.uuidString })
+    }
+
     /// The reply is the same whether or not the email has an account, so the screen can't be used to find out.
     @Test func passwordResetEmailsOnlyExistingAccounts() async throws {
         let email = try await signUpConfirmedStudent()

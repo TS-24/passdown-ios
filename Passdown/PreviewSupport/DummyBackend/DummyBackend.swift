@@ -185,6 +185,10 @@ extension DummyBackend: ListingServiceProtocol {
     func photoURLs(for storagePaths: [String]) async throws -> [String: URL] {
         photoURLs.filter { storagePaths.contains($0.key) }
     }
+
+    func deletePhotos(paths: [String]) async throws {
+        for path in paths { photoURLs[path] = nil }
+    }
 }
 
 extension DummyBackend: CampusServiceProtocol {

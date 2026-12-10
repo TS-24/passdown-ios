@@ -36,6 +36,8 @@ struct ListingDraft: Codable, Sendable, Equatable {
     /// Optional so drafts saved before visibility existed still decode; nil means Campus Only.
     var visibility: ListingVisibility?
     var tradeInterests: String?
+    /// Uploads taken out of the draft, deleted once no listing can use them. Optional so older saved drafts still decode.
+    var removedPhotoPaths: [String]?
     var step: CreateListingStep = .photo
 
     var hasPhoto: Bool {

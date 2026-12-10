@@ -58,6 +58,8 @@ struct CreateListingView: View {
                 if viewModel.needsCloseConfirmation {
                     isConfirmingClose = true
                 } else {
+                    // An edit closes without asking, dropping photos uploaded for it that were never saved.
+                    Task { await viewModel.discard() }
                     onFinished(nil)
                 }
             }
@@ -67,7 +69,7 @@ struct CreateListingView: View {
                     onFinished(nil)
                 }
                 Button("Discard draft", role: .destructive) {
-                    viewModel.discardDraft()
+                    Task { await viewModel.discard() }
                     onFinished(nil)
                 }
             } message: {
