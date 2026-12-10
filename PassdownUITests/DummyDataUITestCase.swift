@@ -113,8 +113,12 @@ extension XCUIApplication {
     func declineSavingThePassword() {
         let notNow = buttons["Not Now"]
         guard notNow.waitForExistence(timeout: 3) else { return }
-        notNow.tap()
-        XCTAssertTrue(notNow.waitForNonExistence(timeout: 3))
+        // The sheet ignores a tap that lands while it's still sliding in.
+        for _ in 0..<3 where notNow.exists {
+            notNow.tap()
+            _ = notNow.waitForNonExistence(timeout: 3)
+        }
+        XCTAssertFalse(notNow.exists)
     }
 
     @MainActor
