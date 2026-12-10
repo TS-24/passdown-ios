@@ -2,7 +2,7 @@ import Combine
 import Foundation
 import OSLog
 
-/// Fetches a listing by ID, for screens opened from a notification or link.
+/// Fetches a listing by ID, for screens opened from a link.
 @MainActor
 final class ListingLoaderViewModel: ObservableObject {
     enum State: Equatable {

@@ -2,7 +2,7 @@ import Combine
 import Foundation
 import OSLog
 
-/// My saved searches, their new matches, and whether alerts can reach me.
+/// My saved searches and their new matches.
 @MainActor
 final class SavedSearchesViewModel: ObservableObject {
     enum LoadState: Equatable {
@@ -11,26 +11,17 @@ final class SavedSearchesViewModel: ObservableObject {
 
     @Published private(set) var searches: [SavedSearch] = []
     @Published private(set) var loadState: LoadState = .loading
-    @Published private(set) var notificationAuthorization: NotificationAuthorization = .notDetermined
     /// Why the last delete didn't go through, shown above the list.
     @Published private(set) var actionFailure: FailureReason?
 
     private let savedSearchService: SavedSearchServiceProtocol
-    private let notificationService: NotificationServiceProtocol
 
-    init(savedSearchService: SavedSearchServiceProtocol, notificationService: NotificationServiceProtocol) {
+    init(savedSearchService: SavedSearchServiceProtocol) {
         self.savedSearchService = savedSearchService
-        self.notificationService = notificationService
-    }
-
-    /// Matches keep counting here even when alerts can't reach the phone.
-    var showsAlertsOffBanner: Bool {
-        notificationAuthorization == .denied
     }
 
     func load() async {
         if searches.isEmpty { loadState = .loading }
-        notificationAuthorization = await notificationService.authorization()
         do {
             searches = try await savedSearchService.savedSearches()
             loadState = .loaded

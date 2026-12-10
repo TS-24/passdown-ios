@@ -15,7 +15,7 @@ struct ActivityView: View {
     private let linkedOfferID: UUID?
     private let services: AppServices
 
-    /// `linkedOfferID` opens that sent offer right away, for a notification or link.
+    /// `linkedOfferID` opens that sent offer right away, for a link.
     init(viewModel: @autoclosure @escaping () -> ActivityViewModel, services: AppServices, linkedOfferID: UUID? = nil) {
         _viewModel = StateObject(wrappedValue: viewModel())
         self.services = services

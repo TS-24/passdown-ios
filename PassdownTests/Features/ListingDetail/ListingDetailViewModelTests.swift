@@ -4,24 +4,14 @@ import Testing
 
 @MainActor
 struct ListingDetailViewModelTests {
-    private func makeViewModel(_ listingID: UUID, backend: DummyBackend, notifications: MockNotificationService = MockNotificationService()) async throws -> ListingDetailViewModel {
+    private func makeViewModel(_ listingID: UUID, backend: DummyBackend) async throws -> ListingDetailViewModel {
         ListingDetailViewModel(
             item: try await backend.listing(id: listingID),
             viewerID: PreviewData.jordan.id,
             feedService: backend,
             offerService: backend,
-            campusService: backend,
-            notificationService: notifications
+            campusService: backend
         )
-    }
-
-    @Test func successfulRequestAsksForNotificationPermission() async throws {
-        let notifications = MockNotificationService()
-        let viewModel = try await makeViewModel(DummySeed.Listings.caddyID, backend: DummyBackend(), notifications: notifications)
-
-        await viewModel.claim()
-
-        #expect(await notifications.requestCount == 1)
     }
 
     @Test func claimSendsRequestToSeller() async throws {

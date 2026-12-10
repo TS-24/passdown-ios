@@ -27,7 +27,7 @@ struct MainTabView: View {
             selectedTab = previousTab
             listingEditor = .new
         }
-        // A notification or link picks the tab; that tab pushes the screen.
+        // A link picks the tab; that tab pushes the screen.
         .onChange(of: router.pendingRoute, initial: true) { _, route in
             guard let route else { return }
             selectedTab = route.tab
@@ -39,7 +39,6 @@ struct MainTabView: View {
                     listingEditor = nil
                     guard listing != nil else { return }
                     selectedTab = .discover
-                    Task { await AppServices.shared.notifications.requestAuthorizationIfNeeded() }
                 }
             }
         }

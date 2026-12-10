@@ -10,7 +10,7 @@ class DummyDataUITestCase: XCTestCase {
     @MainActor
     func launchApp(_ extraArguments: [String] = []) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-dummyData", "-disableNotificationPrompt"] + extraArguments
+        app.launchArguments = ["-dummyData"] + extraArguments
         app.launch()
         return app
     }

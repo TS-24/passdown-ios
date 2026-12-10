@@ -48,7 +48,7 @@ struct NotBuiltYetMessageTests {
     }
 
     @Test func savedSearchesSayNotBuiltYet() async {
-        let viewModel = SavedSearchesViewModel(savedSearchService: BackendNotBuiltService(), notificationService: MockNotificationService())
+        let viewModel = SavedSearchesViewModel(savedSearchService: BackendNotBuiltService())
 
         await viewModel.load()
 
@@ -56,7 +56,7 @@ struct NotBuiltYetMessageTests {
     }
 
     @Test func deletingASavedSearchSaysNotBuiltYet() async {
-        let viewModel = SavedSearchesViewModel(savedSearchService: BackendNotBuiltService(), notificationService: MockNotificationService())
+        let viewModel = SavedSearchesViewModel(savedSearchService: BackendNotBuiltService())
         let search = SavedSearch(id: UUID(), userID: PreviewData.jordan.id, query: "desk lamp", newMatchCount: 0, createdAt: .now)
 
         await viewModel.delete(search)

@@ -64,7 +64,7 @@ struct ProfileView: View {
                 Section {
                     SettingsRow(systemImage: "checkmark.shield", title: viewModel.user.verification == .community ? "Community verified" : "Campus verified", subtitle: viewModel.user.verification == .community ? "Phone and identity confirmed" : "School email confirmed")
                     NavigationLink(value: SavedSearchesRoute()) {
-                        SettingsRow(systemImage: "bell", title: "Saved searches", subtitle: "Get alerts when a match is posted")
+                        SettingsRow(systemImage: "bookmark", title: "Saved searches", subtitle: "New listings that match your searches")
                     }
                 } header: {
                     Text("Trust & access").foregroundStyle(Color.muted)
@@ -98,7 +98,7 @@ struct ProfileView: View {
             .refreshable { await viewModel.load() }
             .navigationDestination(for: SavedSearchesRoute.self) { _ in
                 SavedSearchesView(
-                    viewModel: SavedSearchesViewModel(savedSearchService: services.savedSearches, notificationService: services.notifications),
+                    viewModel: SavedSearchesViewModel(savedSearchService: services.savedSearches),
                     services: services
                 )
             }

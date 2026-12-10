@@ -302,8 +302,7 @@ private func previewDetail(_ listing: Listing, seller: Profile, viewer: Profile 
                 campus: DummySeed.campus,
                 feedService: backend,
                 offerService: backend,
-                campusService: backend,
-                notificationService: MockNotificationService()
+                campusService: backend
             ),
             services: AppServices.dummy()
         )

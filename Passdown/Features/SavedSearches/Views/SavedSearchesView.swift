@@ -1,7 +1,6 @@
 import SwiftUI
-import UIKit
 
-/// My saved searches with their new matches, and a way back to notification settings when alerts are off.
+/// My saved searches with their new matches.
 struct SavedSearchesView: View {
     @StateObject private var viewModel: SavedSearchesViewModel
     private let services: AppServices
@@ -22,10 +21,6 @@ struct SavedSearchesView: View {
                         : "Couldn't delete that search. Check your connection and try again."
                 )
                 .listRowSeparator(.hidden)
-            }
-            if viewModel.showsAlertsOffBanner {
-                AlertsOffBanner()
-                    .listRowSeparator(.hidden)
             }
             switch viewModel.loadState {
             case .loading where viewModel.searches.isEmpty:
@@ -93,33 +88,13 @@ private struct SavedSearchRow: View {
     }
 }
 
-/// "Alerts are off" with a shortcut to this app's notification settings.
-private struct AlertsOffBanner: View {
-    @Environment(\.openURL) private var openURL
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.sm) {
-            NoticeCard(kind: .warning, title: "Alerts are off", message: "You turned off notifications. Matches still show up here.")
-            Button {
-                if let url = URL(string: UIApplication.openNotificationSettingsURLString) { openURL(url) }
-            } label: {
-                Text("Open Settings")
-            }
-            .buttonStyle(.secondary)
-        }
-    }
-}
-
 @MainActor
-private func previewSaved(_ status: NotificationAuthorization) -> some View {
+private func previewSaved() -> some View {
     NavigationStack {
-        SavedSearchesView(
-            viewModel: SavedSearchesViewModel(savedSearchService: DummyBackend(), notificationService: MockNotificationService(status: status)),
-            services: AppServices.dummy()
-        )
+        SavedSearchesView(viewModel: SavedSearchesViewModel(savedSearchService: DummyBackend()), services: AppServices.dummy())
     }
 }
 
-#Preview("Alerts off, Light") { previewSaved(.denied) }
-#Preview("Dark") { previewSaved(.allowed).preferredColorScheme(.dark) }
-#Preview("XXXL") { previewSaved(.denied).dynamicTypeSize(.accessibility5) }
+#Preview("Light") { previewSaved() }
+#Preview("Dark") { previewSaved().preferredColorScheme(.dark) }
+#Preview("XXXL") { previewSaved().dynamicTypeSize(.accessibility5) }

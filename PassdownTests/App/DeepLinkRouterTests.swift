@@ -26,15 +26,9 @@ struct DeepLinkRouterTests {
         }
     }
 
-    @Test func readsTheLinkFromAPushPayload() {
-        let userInfo: [AnyHashable: Any] = ["aps": ["alert": "Offer accepted"], "link": "passdown://chat/\(id.uuidString)"]
-        #expect(DeepLinkRouter.route(fromNotification: userInfo) == .chat(chatID: id))
-    }
-
     @Test func ignoresAnythingElse() throws {
         for link in ["https://passdown.app/chat/\(id.uuidString)", "passdown://chat/not-an-id", "passdown://settings/\(id.uuidString)", "passdown://chat"] {
             #expect(DeepLinkRouter.route(from: try #require(URL(string: link))) == nil)
         }
-        #expect(DeepLinkRouter.route(fromNotification: ["aps": ["alert": "Hi"]]) == nil)
     }
 }

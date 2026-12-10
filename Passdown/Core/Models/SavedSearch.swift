@@ -17,10 +17,6 @@ struct SavedSearch: Codable, Identifiable, Sendable, Hashable {
     }
 }
 
-enum NotificationAuthorization: Sendable, Equatable {
-    case notDetermined, denied, allowed
-}
-
 protocol SavedSearchServiceProtocol: Sendable {
     func savedSearches() async throws -> [SavedSearch]
     func saveSearch(query: String) async throws -> SavedSearch
