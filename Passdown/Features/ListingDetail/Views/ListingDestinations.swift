@@ -11,8 +11,7 @@ extension View {
                     viewerRole: viewer.role,
                     feedService: services.feed,
                     offerService: services.offers,
-                    campusService: services.campus,
-                    notificationService: services.notifications
+                    campusService: services.campus
                 ),
                 services: services
             )
@@ -32,7 +31,7 @@ extension View {
     }
 }
 
-/// A screen opened from a notification or link, loaded by ID.
+/// A screen opened from a link, loaded by ID.
 private struct RouteDestination: View {
     let route: Route
     let viewer: Profile
@@ -47,7 +46,7 @@ private struct RouteDestination: View {
                 ListingDetailView(
                     viewModel: ListingDetailViewModel(
                         item: item, viewerID: viewer.id, viewerRole: viewer.role, feedService: services.feed, offerService: services.offers,
-                        campusService: services.campus, notificationService: services.notifications
+                        campusService: services.campus
                     ),
                     services: services
                 )
@@ -61,7 +60,7 @@ private struct RouteDestination: View {
             StateView(kind: .empty, title: "Open this offer from Activity", systemImage: "tray")
         case .savedSearch:
             SavedSearchesView(
-                viewModel: SavedSearchesViewModel(savedSearchService: services.savedSearches, notificationService: services.notifications),
+                viewModel: SavedSearchesViewModel(savedSearchService: services.savedSearches),
                 services: services
             )
         }

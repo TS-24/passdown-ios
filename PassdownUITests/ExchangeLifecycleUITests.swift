@@ -44,7 +44,7 @@ final class ExchangeLifecycleUITests: DummyDataUITestCase {
         snapshot("profile")
     }
 
-    /// A notification's link and a passdown:// URL use the same router.
+    /// A passdown:// URL opens the screen it names.
     @MainActor
     func testLinksOpenTheRightScreen() throws {
         let app = launchApp()

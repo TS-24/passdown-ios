@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Where a notification or link can take you.
+/// Where a `passdown://` link can take you.
 enum Route: Hashable, Sendable {
     case offerBoard(listingID: UUID)
     case offerDetail(offerID: UUID)
@@ -20,10 +20,9 @@ extension Route {
     }
 }
 
-/// Turns a push payload's `link` or a `passdown://` URL into a `Route`.
+/// Turns a `passdown://` URL into a `Route`.
 enum DeepLinkRouter {
     static let scheme = "passdown"
-    static let payloadKey = "link"
 
     /// `passdown://<kind>/<id>`, where kind is offer-board, offer, chat, listing, or saved-search.
     static func route(from url: URL) -> Route? {
@@ -37,11 +36,6 @@ enum DeepLinkRouter {
         case "saved-search": return .savedSearch(id: id)
         default: return nil
         }
-    }
-
-    static func route(fromNotification userInfo: [AnyHashable: Any]) -> Route? {
-        guard let link = userInfo[payloadKey] as? String, let url = URL(string: link) else { return nil }
-        return route(from: url)
     }
 }
 

@@ -12,7 +12,6 @@ struct AppServices: Sendable {
     let publicProfiles: any PublicProfileServiceProtocol
     let offers: any OfferServiceProtocol
     let chats: any ChatServiceProtocol
-    let notifications: any NotificationServiceProtocol
     let community: any CommunityServiceProtocol
     let safety: any SafetyServiceProtocol
     let search: any SearchServiceProtocol
@@ -56,7 +55,6 @@ struct AppServices: Sendable {
             publicProfiles: backend,
             offers: backend,
             chats: backend,
-            notifications: NotificationService(),
             community: backend,
             safety: backend,
             search: backend,
@@ -76,7 +74,6 @@ struct AppServices: Sendable {
             publicProfiles: firebase.publicProfiles,
             offers: firebase.offers,
             chats: firebase.chats,
-            notifications: NotificationService(),
             community: notBuilt,
             safety: notBuilt,
             search: notBuilt,

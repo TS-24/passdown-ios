@@ -4,26 +4,17 @@ import Testing
 
 @MainActor
 struct SavedSearchesViewModelTests {
-    @Test func deniedPermissionShowsBanner() async {
-        let viewModel = SavedSearchesViewModel(savedSearchService: DummyBackend(), notificationService: MockNotificationService(status: .denied))
+    @Test func loadListsSavedSearches() async {
+        let viewModel = SavedSearchesViewModel(savedSearchService: DummyBackend())
 
         await viewModel.load()
 
-        #expect(viewModel.showsAlertsOffBanner)
         #expect(viewModel.searches.count == 2)
-    }
-
-    @Test func allowedPermissionHidesBanner() async {
-        let viewModel = SavedSearchesViewModel(savedSearchService: DummyBackend(), notificationService: MockNotificationService(status: .allowed))
-
-        await viewModel.load()
-
-        #expect(!viewModel.showsAlertsOffBanner)
     }
 
     @Test func deleteRemovesRow() async throws {
         let backend = DummyBackend()
-        let viewModel = SavedSearchesViewModel(savedSearchService: backend, notificationService: MockNotificationService())
+        let viewModel = SavedSearchesViewModel(savedSearchService: backend)
         await viewModel.load()
         let first = try #require(viewModel.searches.first)
 
@@ -35,7 +26,7 @@ struct SavedSearchesViewModelTests {
 
     @Test func tapRerunsStoredQuery() async throws {
         let backend = DummyBackend()
-        let viewModel = SavedSearchesViewModel(savedSearchService: backend, notificationService: MockNotificationService())
+        let viewModel = SavedSearchesViewModel(savedSearchService: backend)
         await viewModel.load()
         let furniture = try #require(viewModel.searches.first { $0.newMatchCount > 0 })
 

@@ -17,7 +17,6 @@ final class ListingDetailViewModel: ObservableObject {
     private let feedService: FeedServiceProtocol
     private let offerService: OfferServiceProtocol
     private let campusService: CampusServiceProtocol
-    private let notificationService: NotificationServiceProtocol
     private let now: () -> Date
 
     init(
@@ -28,7 +27,6 @@ final class ListingDetailViewModel: ObservableObject {
         feedService: FeedServiceProtocol,
         offerService: OfferServiceProtocol,
         campusService: CampusServiceProtocol,
-        notificationService: NotificationServiceProtocol,
         now: @escaping () -> Date = Date.init
     ) {
         self.item = item
@@ -38,7 +36,6 @@ final class ListingDetailViewModel: ObservableObject {
         self.feedService = feedService
         self.offerService = offerService
         self.campusService = campusService
-        self.notificationService = notificationService
         self.now = now
     }
 
@@ -90,7 +87,6 @@ final class ListingDetailViewModel: ObservableObject {
 
     func didSendOffer(_ offer: OfferSummary) {
         myOffer = offer
-        Task { await notificationService.requestAuthorizationIfNeeded() }
     }
 
     func withdrawListing() async {
@@ -124,7 +120,6 @@ final class ListingDetailViewModel: ObservableObject {
         requestError = nil
         do {
             myOffer = try await offerService.submitOffer(draft)
-            await notificationService.requestAuthorizationIfNeeded()
         } catch let error as OfferError {
             requestError = error
         } catch {

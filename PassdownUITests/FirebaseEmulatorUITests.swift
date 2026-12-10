@@ -12,7 +12,7 @@ final class FirebaseEmulatorUITests: DummyDataUITestCase {
         let email = "ava-\(UUID().uuidString.prefix(6).lowercased())@northlake.edu"
         let title = "Desk lamp \(UUID().uuidString.prefix(4))"
         let app = XCUIApplication()
-        app.launchArguments = ["-firebaseEmulators", "-disableNotificationPrompt", "-uiTestSignedOut", "-uiTestDiscardDrafts", "-uiTestPhotoFixture"]
+        app.launchArguments = ["-firebaseEmulators", "-uiTestSignedOut", "-uiTestDiscardDrafts", "-uiTestPhotoFixture"]
         app.launch()
 
         app.enterSchoolEmail(email, password: password)

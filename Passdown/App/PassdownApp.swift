@@ -2,7 +2,6 @@ import SwiftUI
 
 @main
 struct PassdownApp: App {
-    @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var router = NavigationRouter()
     @State private var sessionViewModel = SessionViewModel(authService: AppServices.shared.auth, profileService: AppServices.shared.profile)
 
@@ -16,7 +15,6 @@ struct PassdownApp: App {
                     router.open(route)
                 }
                 .task {
-                    appDelegate.router = router
                     #if DEBUG
                     await UITestSupport.applyLaunchArguments(session: sessionViewModel)
                     #endif
