@@ -1,9 +1,10 @@
 import XCTest
 
 final class CommunityJoinUITests: DummyDataUITestCase {
-    /// A new community member verifies phone and identity, then sees only listings shared with them.
+    /// A new member joins with Jordan's invite and waits for a moderator. Linda, already approved,
+    /// signs in and sees only listings shared with the community.
     @MainActor
-    func testPhoneThenIdentityStubbed() throws {
+    func testInviteThenWaitThenSignIn() throws {
         let app = launchApp()
         signOut(app)
 
@@ -12,18 +13,21 @@ final class CommunityJoinUITests: DummyDataUITestCase {
         snapshot("account-type")
         button(app, startingWith: "I'm a community member").tap()
 
-        let phone = app.textFields["Mobile number"]
-        XCTAssertTrue(phone.waitForExistence(timeout: 5))
-        phone.tap()
-        phone.typeText("6175550199")
-        snapshot("community-phone")
-        app.buttons["Continue"].tap()
-
-        let code = app.textFields["Verification code"]
+        let code = app.textFields["Invite code"]
         XCTAssertTrue(code.waitForExistence(timeout: 5))
         code.tap()
-        code.typeText("123456")
-        app.buttons["Verify"].tap()
+        code.typeText("passdwn234")
+        snapshot("community-invite")
+        app.buttons["Continue"].tap()
+
+        XCTAssertTrue(element(app, containing: "Jordan M. invited you").waitForExistence(timeout: 5))
+        enterAccount(app, email: "dana@example.com")
+        app.buttons["Create account"].tap()
+
+        XCTAssertTrue(app.staticTexts["Check your inbox"].waitForExistence(timeout: 5))
+        // The fields vanish in place rather than with a push, and the sheet takes longer to notice.
+        app.declineSavingThePassword(timeout: 8)
+        app.buttons["I've confirmed my email"].tap()
 
         let firstName = app.textFields["First name"]
         XCTAssertTrue(firstName.waitForExistence(timeout: 5))
@@ -34,29 +38,22 @@ final class CommunityJoinUITests: DummyDataUITestCase {
         lastInitial.typeText("K")
         app.buttons["Continue"].tap()
 
-        XCTAssertTrue(app.buttons["Start identity check"].waitForExistence(timeout: 5))
-        snapshot("community-identity")
-        app.buttons["Start identity check"].tap()
-        app.buttons["Leave pending"].tap()
-        XCTAssertTrue(app.staticTexts["Verification pending"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Waiting for approval"].waitForExistence(timeout: 5))
         snapshot("community-pending")
-        XCTAssertTrue(app.buttons["Check status"].exists)
-
         app.buttons["Check status"].tap()
-        XCTAssertTrue(app.staticTexts["Verification pending"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Waiting for approval"].waitForExistence(timeout: 5))
 
-        // Back to the account choice, then sign in as Linda, who is already verified.
+        // Back to the account choice, then sign in as Linda, whom a moderator approved.
         app.navigationBars.buttons.firstMatch.tap()
         button(app, startingWith: "I'm a community member").tap()
-        XCTAssertTrue(phone.waitForExistence(timeout: 5))
-        phone.tap()
-        phone.typeText("5550142186")
-        app.buttons["Continue"].tap()
-        code.tap()
-        code.typeText("123456")
-        app.buttons["Verify"].tap()
+        let signIn = app.buttons["Already joined? Sign in"]
+        XCTAssertTrue(signIn.waitForExistence(timeout: 5))
+        signIn.tap()
+        enterAccount(app, email: "linda@example.com")
+        app.buttons["Sign in"].tap()
 
         XCTAssertTrue(app.staticTexts["You're verified"].waitForExistence(timeout: 5))
+        app.declineSavingThePassword(timeout: 8)
         snapshot("community-verified")
         app.buttons["Explore community listings"].tap()
 
@@ -65,6 +62,20 @@ final class CommunityJoinUITests: DummyDataUITestCase {
         XCTAssertFalse(app.tabBars.buttons["Add"].exists, "Community members can't list")
         XCTAssertFalse(element(app, containing: "Area rug, 5x8").exists, "A Campus Only listing leaked to a community member")
         snapshot("community-feed")
+    }
+
+    /// Jordan creates an invite link from Profile, which uses one of his two this month.
+    @MainActor
+    func testStudentCreatesAnInvite() throws {
+        let app = launchApp()
+        app.openFromProfile("Invite a neighbor")
+        XCTAssertTrue(element(app, containing: "2 of 2 invites left this month").waitForExistence(timeout: 5))
+
+        app.buttons["Create invite link"].tap()
+
+        XCTAssertTrue(element(app, containing: "1 of 2 invites left this month").waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Share invite link"].exists)
+        snapshot("invite-created")
     }
 
     /// Jordan opens a shared listing's visibility and sees the community copy.
@@ -82,11 +93,21 @@ final class CommunityJoinUITests: DummyDataUITestCase {
     }
 
     @MainActor
+    private func enterAccount(_ app: XCUIApplication, email: String) {
+        let emailField = app.textFields["Email"]
+        XCTAssertTrue(emailField.waitForExistence(timeout: 5))
+        emailField.tap()
+        emailField.typeText(email)
+        let password = app.secureTextFields["Password"]
+        password.tap()
+        password.typeText("correct horse")
+    }
+
+    @MainActor
     private func signOut(_ app: XCUIApplication) {
         XCTAssertTrue(app.tabBars.buttons["Profile"].waitForExistence(timeout: 10))
         app.tabBars.buttons["Profile"].tap()
-        app.swipeUp()
-        app.buttons["Sign out"].tap()
+        app.scrollTo(app.buttons["Sign out"]).tap()
         XCTAssertTrue(app.buttons["Get started"].waitForExistence(timeout: 5))
     }
 }

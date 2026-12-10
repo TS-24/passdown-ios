@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Community verification in three steps: phone, identity, verified, plus the pending and failed states.
+/// Joining as a community member in three steps: invite, account, approval.
 struct CommunityVerifyView: View {
     @StateObject private var viewModel: CommunityVerifyViewModel
     private let onFinished: (Profile) -> Void
@@ -23,19 +23,20 @@ struct CommunityVerifyView: View {
         }
         .background(Color.canvas)
         .scrollDismissesKeyboard(.interactively)
-        .navigationTitle(Text("Community verification"))
+        .navigationTitle(Text("Join as a community member"))
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .bottom) {
             CommunityPrimaryAction(viewModel: viewModel, onFinished: onFinished)
                 .padding(Spacing.md)
         }
+        .task { await viewModel.lookUpLinkedInvite() }
     }
 }
 
 private struct CommunityProgress: View {
     let step: Int
 
-    private let labels: [LocalizedStringResource] = ["Phone number", "Identity check", "Verified"]
+    private let labels: [LocalizedStringResource] = ["Invite", "Account", "Approval"]
     @ScaledMetric(relativeTo: .footnote) private var circleSize: CGFloat = 28
 
     var body: some View {
@@ -71,20 +72,30 @@ private struct CommunityStepContent: View {
 
     var body: some View {
         switch viewModel.step {
-        case .phone:
-            StepHeader(title: "Confirm your phone", message: "We'll text a code to confirm this number belongs to you.")
-            TextField("(555) 014-2186", text: $viewModel.phone)
+        case .invite:
+            StepHeader(title: "Enter your invite code", message: "A student sends you a link or a 10-character code. Everyone joins through a student they know.")
+            TextField("ABCDE23456", text: $viewModel.inviteCode)
                 .textFieldStyle(.passdown)
-                .textContentType(.telephoneNumber)
-                .keyboardType(.phonePad)
-                .accessibilityLabel(Text("Mobile number"))
-        case .code:
-            StepHeader(title: "Enter the code", message: "We texted a 6-digit code to your phone.")
-            TextField("123456", text: $viewModel.code)
-                .textFieldStyle(.passdown)
-                .textContentType(.oneTimeCode)
-                .keyboardType(.numberPad)
-                .accessibilityLabel(Text("Verification code"))
+                .textInputAutocapitalization(.characters)
+                .autocorrectionDisabled()
+                .accessibilityLabel(Text("Invite code"))
+            Button("Already joined? Sign in") { viewModel.chooseSignIn() }
+                .font(.passdownSubheadlineEmphasized)
+                .frame(minHeight: Size.minTapTarget)
+        case .account:
+            if let invite = viewModel.invite {
+                StatusCard(systemImage: "envelope.open", title: "\(invite.inviterName) invited you", message: "Join Passdown near \(invite.campusName).")
+            }
+            StepHeader(title: "Create your account", message: "Use your own email. We'll send a link to confirm it.")
+            AccountFields(viewModel: viewModel)
+        case .signIn:
+            StepHeader(title: "Sign in", message: "Use the email and password you joined with.")
+            AccountFields(viewModel: viewModel)
+        case .checkInbox:
+            StepHeader(title: "Check your inbox", message: "We sent a link to \(viewModel.email.normalizedEmail). Tap it, then come back here.")
+            Button("Resend email") { Task { await viewModel.resendVerificationEmail() } }
+                .buttonStyle(.secondary)
+                .disabled(viewModel.isLoading)
         case .profile:
             StepHeader(title: "What should students call you?", message: "Students see your first name and last initial.")
             TextField("First name", text: $viewModel.firstName)
@@ -94,17 +105,37 @@ private struct CommunityStepContent: View {
             TextField("Last initial", text: $viewModel.lastInitial)
                 .textFieldStyle(.passdown)
                 .accessibilityLabel(Text("Last initial"))
-        case .identity:
-            StepHeader(title: "Verify your identity", message: "A quick ID and selfie check keeps campus exchanges safe.")
-            IdentityCard(systemImage: "checkmark.shield", title: "Identity check ready", message: "Have a government-issued ID available. Your details are not shown to students.")
         case .pending:
-            StepHeader(title: "Verification pending", message: "Your identity check is still being reviewed. This usually takes a few minutes.")
-            IdentityCard(systemImage: "clock", title: "We'll let you know", message: "You can browse once you're verified. Check back anytime.")
+            StepHeader(title: "Waiting for approval", message: "A Passdown moderator checks everyone who joins, usually within a day. You can browse once you're approved.")
+            StatusCard(systemImage: "clock", title: "Your account is in", message: "Check back anytime.")
         case .failed:
-            StepHeader(title: "Verification failed", message: "We couldn't confirm your identity. Make sure your ID is clear and matches your selfie, then try again.")
-            IdentityCard(systemImage: "exclamationmark.shield", title: "Nothing was shared", message: "Students never see your ID or check results.")
+            StepHeader(title: "Not approved", message: "A moderator couldn't approve this account. If that seems wrong, ask the student who invited you.")
+            StatusCard(systemImage: "exclamationmark.shield", title: "Nothing was shared", message: "Students never saw your account.")
         case .verified:
             VerifiedSummary(firstName: viewModel.profile?.firstName ?? "")
+        }
+    }
+}
+
+private struct AccountFields: View {
+    @ObservedObject var viewModel: CommunityVerifyViewModel
+
+    var body: some View {
+        TextField("you@example.com", text: $viewModel.email)
+            .textFieldStyle(.passdown)
+            .textContentType(.emailAddress)
+            .keyboardType(.emailAddress)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .accessibilityLabel(Text("Email"))
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            SecureField("Password", text: $viewModel.password)
+                .textFieldStyle(.passdown)
+                .textContentType(.password)
+                .accessibilityLabel(Text("Password"))
+            Text("At least \(OnboardingViewModel.minPasswordLength) characters.")
+                .font(.passdownFootnote)
+                .foregroundStyle(Color.muted)
         }
     }
 }
@@ -125,7 +156,7 @@ private struct StepHeader: View {
     }
 }
 
-private struct IdentityCard: View {
+private struct StatusCard: View {
     let systemImage: String
     let title: LocalizedStringResource
     let message: LocalizedStringResource
@@ -170,43 +201,34 @@ private struct VerifiedSummary: View {
     }
 }
 
-/// The bottom button changes with the step; the identity step opens the stand-in check.
+/// The bottom button changes with the step.
 private struct CommunityPrimaryAction: View {
     @ObservedObject var viewModel: CommunityVerifyViewModel
     let onFinished: (Profile) -> Void
-    @State private var isCheckingIdentity = false
 
     var body: some View {
-        Group {
-            switch viewModel.step {
-            case .phone:
-                button("Continue", enabled: viewModel.isPhoneValid) { await viewModel.sendCode() }
-            case .code:
-                button("Verify", enabled: viewModel.canVerify) { await viewModel.verifyCode() }
-            case .profile:
-                button("Continue", enabled: viewModel.canSaveProfile) { await viewModel.saveProfile() }
-            case .identity:
-                Button { isCheckingIdentity = true } label: { Text("Start identity check") }
-                    .buttonStyle(.primary)
-            case .pending:
-                button("Check status", enabled: true) { await viewModel.checkStatus() }
-            case .failed:
-                Button { viewModel.retryIdentityCheck() } label: { Text("Try again") }
-                    .buttonStyle(.primary)
-            case .verified:
-                Button {
-                    if let profile = viewModel.profile { onFinished(profile) }
-                } label: {
-                    Text("Explore community listings")
-                }
-                .buttonStyle(.primary)
+        switch viewModel.step {
+        case .invite:
+            button("Continue", enabled: viewModel.canLookUpInvite) { await viewModel.lookUpInvite() }
+        case .account:
+            button("Create account", enabled: viewModel.canSubmitAccount) { await viewModel.createAccount() }
+        case .signIn:
+            button("Sign in", enabled: viewModel.canSubmitAccount) { await viewModel.signIn() }
+        case .checkInbox:
+            button("I've confirmed my email", enabled: true) { await viewModel.checkVerification() }
+        case .profile:
+            button("Continue", enabled: viewModel.canSaveProfile) { await viewModel.saveProfile() }
+        case .pending:
+            button("Check status", enabled: true) { await viewModel.checkStatus() }
+        case .failed:
+            EmptyView()
+        case .verified:
+            Button {
+                if let profile = viewModel.profile { onFinished(profile) }
+            } label: {
+                Text("Explore community listings")
             }
-        }
-        .sheet(isPresented: $isCheckingIdentity) {
-            IdentityCheckStandIn { result in
-                isCheckingIdentity = false
-                Task { await viewModel.completeIdentityCheck(result) }
-            }
+            .buttonStyle(.primary)
         }
     }
 
@@ -217,37 +239,20 @@ private struct CommunityPrimaryAction: View {
     }
 }
 
-/// Stands in for the identity provider's own sheet until the real SDK is wired up. Nothing is checked:
-/// it lets you pick the outcome so every state can be tried.
-private struct IdentityCheckStandIn: View {
-    let onResult: (IdentityCheckResult) -> Void
-
-    var body: some View {
-        NavigationStack {
-            VStack(alignment: .leading, spacing: Spacing.md) {
-                NoticeCard(kind: .warning, title: "Test identity check", message: "This stands in for the real ID and selfie check. No document is read and nothing is sent.")
-                Button { onResult(.approved) } label: { Text("Approve") }.buttonStyle(.primary)
-                Button { onResult(.pending) } label: { Text("Leave pending") }.buttonStyle(.secondary)
-                Button { onResult(.declined) } label: { Text("Decline") }.buttonStyle(.secondary)
-                Spacer()
-            }
-            .padding(Spacing.md)
-            .navigationTitle(Text("Identity check"))
-            .navigationBarTitleDisplayMode(.inline)
-        }
-        .presentationDetents([.medium, .large])
-    }
-}
-
 @MainActor
-private func previewVerify(resuming profile: Profile? = nil) -> some View {
-    NavigationStack {
-        CommunityVerifyView(viewModel: CommunityVerifyViewModel(communityService: DummyBackend(), resuming: profile), onFinished: { _ in })
+private func previewVerify(inviteCode: String = "", resuming profile: Profile? = nil) -> some View {
+    let backend = DummyBackend()
+    return NavigationStack {
+        CommunityVerifyView(
+            viewModel: CommunityVerifyViewModel(communityService: backend, authService: backend, inviteCode: inviteCode, resuming: profile),
+            onFinished: { _ in }
+        )
     }
 }
 
-#Preview("Phone, Light") { previewVerify() }
-#Preview("Verified, Dark") { previewVerify(resuming: DummySeed.Cast.linda).preferredColorScheme(.dark) }
+#Preview("Invite, Light") { previewVerify() }
+#Preview("From a link, Dark") { previewVerify(inviteCode: DummySeed.Invites.open).preferredColorScheme(.dark) }
+#Preview("Verified") { previewVerify(resuming: DummySeed.Cast.linda) }
 #Preview("Pending, XXXL") {
     let linda = DummySeed.Cast.linda
     previewVerify(resuming: Profile(id: linda.id, campusID: linda.campusID, role: .community, firstName: "Linda", lastInitial: "R", classYear: nil, verification: .pending))

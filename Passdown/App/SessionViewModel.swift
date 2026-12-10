@@ -5,8 +5,8 @@ import OSLog
 enum SessionState: Equatable {
     case loading, signedOut, needsProfile, restoreFailed
     case signedIn(Profile)
-    /// A community member whose identity check is pending or failed.
-    case needsIdentity(Profile)
+    /// A community member a moderator hasn't approved, or turned down.
+    case awaitingApproval(Profile)
 }
 
 /// Who is signed in. Shared by every feature, so it lives in the environment.
@@ -54,10 +54,10 @@ final class SessionViewModel {
         profile?.role
     }
 
-    /// Community members reach the app only once their identity check is verified.
+    /// Community members reach the app only once a moderator approves them.
     private static func state(for profile: Profile) -> SessionState {
         guard profile.role == .community, profile.verification != .community else { return .signedIn(profile) }
-        return .needsIdentity(profile)
+        return .awaitingApproval(profile)
     }
 
     func signOut() async {

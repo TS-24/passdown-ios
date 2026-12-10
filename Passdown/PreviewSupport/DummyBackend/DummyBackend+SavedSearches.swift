@@ -39,7 +39,9 @@ extension DummyBackend: SavedSearchServiceProtocol {
         savedSearches.removeAll { $0.userID == user.id }
         deletedUserIDs.insert(user.id)
         emails = emails.filter { $0.value != user.id }
-        phones = phones.filter { $0.value != user.id }
+        for code in invites.keys where invites[code]?.inviterID == user.id && invites[code]?.redeemedBy == nil {
+            invites[code] = nil
+        }
         currentUserID = nil
     }
 

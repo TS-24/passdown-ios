@@ -43,4 +43,23 @@ Then run a Debug build with the `-firebaseEmulators` launch argument (Product, S
 ## Firebase
 
 - `firebase/firestore.rules` and `firebase/firestore.indexes.json` deploy with `firebase deploy --only firestore`.
+- `firebase/hosting` is the website, deployed with `firebase deploy --only hosting`. Its only job is the invite page at `https://passdown-dc06f.web.app/invite/CODE`, which opens the app, since most messaging apps won't make a `passdown://` link tappable.
 - Only free (Spark plan) features are used: Firestore and email/password sign-in with verification emails. Phone sign-in and Cloud Storage need the paid Blaze plan, so listing photos are stored as JPEG bytes in Firestore `photos` documents (at most 1,000,000 bytes each).
+
+## Community members
+
+Neighbors off campus join with an invite from a student, then wait for a moderator.
+
+1. A student opens Profile, Invite a neighbor, and shares the link. Each student gets two invites per calendar month (UTC), and revoking an unused one doesn't give it back. An invite works once and expires after 14 days.
+2. The neighbor opens the link, taps Open in Passdown (or enters the code under Get started, I'm a community member), signs up with an email and password, confirms the email, and enters their name. Their profile now waits with `verification` set to `pending`.
+3. A moderator approves or turns them down in the Firebase console, as below. The neighbor taps Check status in the app.
+
+Approved members see only the listings students share with Campus + community. They can claim, buy, or offer cash, but can't list or offer items.
+
+### Moderating
+
+1. In the Firebase console, open Firestore Database and the `profiles` collection.
+2. Filter on `role` == `community` and `verification` == `pending`.
+3. `invited_by` is the uid of the student who invited them; open `profiles/<that uid>` to see who it was.
+4. Set `verification` to `community` to approve, or to `failed` to turn them down. The security rules let nobody but the console change it.
+

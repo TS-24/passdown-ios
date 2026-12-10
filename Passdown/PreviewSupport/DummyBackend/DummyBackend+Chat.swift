@@ -34,7 +34,7 @@ extension DummyBackend: ChatServiceProtocol {
 
     func send(_ body: String, chatID: UUID) async throws -> Message {
         let sender = try requireCurrentUser()
-        if sender.role == .community && sender.verification != .community { throw CommunityError.notVerified }
+        if sender.role == .community && sender.verification != .community { throw CommunityError.notApproved }
         let chat = try participantChat { $0.id == chatID && $0.participantIDs.contains(sender.id) }
         guard !chat.participantIDs.contains(where: isBlocked) else { throw SafetyError.blocked }
         guard !chat.isReadOnly(now: .now) else { throw ChatError.readOnly }

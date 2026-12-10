@@ -10,7 +10,7 @@ enum BackendError: LocalizedError {
 
 /// Stands in for the Firebase services that don't exist yet, so live mode shows an error state
 /// instead of crashing. Dummy-data mode uses `DummyBackend` instead.
-struct BackendNotBuiltService: FeedServiceProtocol, PublicProfileServiceProtocol, OfferServiceProtocol, ChatServiceProtocol, CommunityServiceProtocol, SafetyServiceProtocol, SearchServiceProtocol, SavedSearchServiceProtocol {
+struct BackendNotBuiltService: FeedServiceProtocol, PublicProfileServiceProtocol, OfferServiceProtocol, ChatServiceProtocol, SafetyServiceProtocol, SearchServiceProtocol, SavedSearchServiceProtocol {
     func feed(_ request: FeedRequest) async throws -> FeedPage { throw BackendError.notBuiltYet }
     func listing(id: UUID) async throws -> FeedListing { throw BackendError.notBuiltYet }
     func publicProfile(userID: UUID) async throws -> PublicProfile { throw BackendError.notBuiltYet }
@@ -33,13 +33,6 @@ struct BackendNotBuiltService: FeedServiceProtocol, PublicProfileServiceProtocol
         AsyncThrowingStream { $0.finish(throwing: BackendError.notBuiltYet) }
     }
     func send(_ body: String, chatID: UUID) async throws -> Message { throw BackendError.notBuiltYet }
-
-    func sendPhoneCode(to phone: String) async throws { throw BackendError.notBuiltYet }
-    func verifyPhoneCode(phone: String, code: String) async throws -> Profile? { throw BackendError.notBuiltYet }
-    func completeCommunityProfile(firstName: String, lastInitial: String) async throws -> Profile { throw BackendError.notBuiltYet }
-    func completeIdentityCheck(result: IdentityCheckResult) async throws -> Profile { throw BackendError.notBuiltYet }
-    func refreshIdentityStatus() async throws -> Profile { throw BackendError.notBuiltYet }
-    func setVisibility(_ visibility: ListingVisibility, listingID: UUID) async throws -> Listing { throw BackendError.notBuiltYet }
 
     func unratedExchanges() async throws -> [OfferSummary] { throw BackendError.notBuiltYet }
     func rate(offerID: UUID, stars: Int, feedback: String) async throws -> PublicProfile { throw BackendError.notBuiltYet }

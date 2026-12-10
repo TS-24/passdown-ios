@@ -134,7 +134,7 @@ struct DummyBackendSearchTests {
 
     @Test func communityCallerGetsSharedOnly() async throws {
         let backend = DummyBackend()
-        _ = try await backend.verifyPhoneCode(phone: DummySeed.Cast.lindaPhone, code: "123456")
+        _ = try await backend.signIn(email: DummySeed.Cast.lindaEmail, password: "correct horse")
 
         let response = try await backend.search("anything free or cheap")
 

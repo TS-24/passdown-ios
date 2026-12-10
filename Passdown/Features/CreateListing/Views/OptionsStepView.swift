@@ -24,17 +24,21 @@ struct OptionsStepView: View {
                 .textFieldStyle(.passdown)
                 .accessibilityLabel(Text("What would you take in trade?"))
             }
-            SectionLabel("Who can see it?")
-            SelectableRow(
-                title: Text("Campus Only"),
-                subtitle: Text("Verified students on your campus"),
-                isSelected: (viewModel.draft.visibility ?? .campusOnly) == .campusOnly
-            ) { viewModel.draft.visibility = .campusOnly }
-            SelectableRow(
-                title: Text("Campus + Community"),
-                subtitle: Text("Students and verified local members, who can claim or offer cash"),
-                isSelected: viewModel.draft.visibility == .campusPlusCommunity
-            ) { viewModel.draft.visibility = .campusPlusCommunity }
+            // An edit leaves who can see it to the listing's Visibility screen, which also closes
+            // community offers when sharing stops.
+            if !viewModel.isEditing {
+                SectionLabel("Who can see it?")
+                SelectableRow(
+                    title: Text("Campus Only"),
+                    subtitle: Text("Verified students on your campus"),
+                    isSelected: (viewModel.draft.visibility ?? .campusOnly) == .campusOnly
+                ) { viewModel.draft.visibility = .campusOnly }
+                SelectableRow(
+                    title: Text("Campus + Community"),
+                    subtitle: Text("Students and verified local members, who can claim or offer cash"),
+                    isSelected: viewModel.draft.visibility == .campusPlusCommunity
+                ) { viewModel.draft.visibility = .campusPlusCommunity }
+            }
         }
     }
 }

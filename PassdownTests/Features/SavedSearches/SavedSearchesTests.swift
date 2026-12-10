@@ -95,7 +95,7 @@ struct DummyBackendSavedSearchTests {
 
     @Test func respectsCampusOnlyForCommunity() async throws {
         let backend = DummyBackend()
-        _ = try await backend.verifyPhoneCode(phone: DummySeed.Cast.lindaPhone, code: "123456")
+        _ = try await backend.signIn(email: DummySeed.Cast.lindaEmail, password: "correct horse")
         let saved = try await backend.saveSearch(FeedRequest(filters: FeedFilters(category: .furniture, maxPrice: 20)))
 
         try await postListing(backend, as: "chris", title: "Campus-only stool", options: [.free], category: .furniture)

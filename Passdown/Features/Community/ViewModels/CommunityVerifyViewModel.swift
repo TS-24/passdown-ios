@@ -2,26 +2,21 @@ import Combine
 import Foundation
 import OSLog
 
-/// Community sign-up: phone, code, name, then the identity check and its pending or failed states.
+/// Joining as a community member: the invite, the account and its email link, a name, then a
+/// moderator's approval. Members who already joined sign in from the invite step.
 @MainActor
 final class CommunityVerifyViewModel: ObservableObject {
     enum Step: Hashable {
-        case phone, code, profile, identity, pending, failed, verified
+        case invite, account, signIn, checkInbox, profile, pending, failed, verified
     }
 
-    static let codeLength = 6
     static let maxFirstNameLength = 30
-    private static let usDigits = 10
-    private static let usCountryCode = "1"
 
     @Published private(set) var step: Step
-    @Published var phone = ""
-    @Published var code = "" {
-        didSet {
-            let digits = String(code.filter(\.isNumber).prefix(Self.codeLength))
-            if digits != code { code = digits }
-        }
-    }
+    @Published var inviteCode: String
+    @Published private(set) var invite: InvitePreview?
+    @Published var email = ""
+    @Published var password = ""
     @Published var firstName = ""
     @Published var lastInitial = "" {
         didSet {
@@ -34,90 +29,118 @@ final class CommunityVerifyViewModel: ObservableObject {
     @Published private(set) var profile: Profile?
 
     private let communityService: CommunityServiceProtocol
+    private let authService: AuthServiceProtocol
 
-    /// Resuming a signed-in member jumps straight to their identity status.
-    init(communityService: CommunityServiceProtocol, resuming profile: Profile? = nil) {
+    /// Resuming a signed-in member jumps straight to their approval status.
+    init(communityService: CommunityServiceProtocol, authService: AuthServiceProtocol, inviteCode: String = "", resuming profile: Profile? = nil) {
         self.communityService = communityService
+        self.authService = authService
+        self.inviteCode = inviteCode
         self.profile = profile
-        step = profile.map(Self.step(for:)) ?? .phone
+        step = profile.map(Self.step(for:)) ?? .invite
     }
 
-    /// The 10 national digits of a US number, or nil. Area codes never start with 0 or 1.
-    var nationalNumber: String? {
-        var digits = phone.filter(\.isNumber)
-        if digits.count == Self.usDigits + 1, digits.hasPrefix(Self.usCountryCode) { digits.removeFirst() }
-        guard digits.count == Self.usDigits, let first = digits.first, !"01".contains(first) else { return nil }
-        return digits
+    var canLookUpInvite: Bool {
+        Invite.isWellFormed(Invite.normalizedCode(inviteCode)) && !isLoading
     }
 
-    var isPhoneValid: Bool { nationalNumber != nil }
-
-    var canVerify: Bool { code.count == Self.codeLength && !isLoading }
+    var canSubmitAccount: Bool {
+        email.normalizedEmail.isPlausibleEmail && password.count >= OnboardingViewModel.minPasswordLength && !isLoading
+    }
 
     var canSaveProfile: Bool {
-        let name = firstName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = trimmedFirstName
         return !name.isEmpty && name.count <= Self.maxFirstNameLength && lastInitial.count == 1 && !isLoading
     }
 
-    /// Where the three-step progress bar sits: phone, identity, verified.
+    /// Where the three-step progress bar sits: invite, account, approval.
     var progressStep: Int {
         switch step {
-        case .phone, .code, .profile: 1
-        case .identity, .pending, .failed: 2
-        case .verified: 3
+        case .invite, .signIn: 1
+        case .account, .checkInbox, .profile: 2
+        case .pending, .failed, .verified: 3
         }
     }
 
-    func sendCode() async {
-        guard let national = nationalNumber else {
-            error = .invalidPhone
-            return
-        }
+    /// An invite link fills in the code, so its preview shows without a tap.
+    func lookUpLinkedInvite() async {
+        guard step == .invite, invite == nil, canLookUpInvite else { return }
+        await lookUpInvite()
+    }
+
+    func lookUpInvite() async {
+        guard canLookUpInvite else { return }
+        let code = Invite.normalizedCode(inviteCode)
         await run {
-            try await communityService.sendPhoneCode(to: "+\(Self.usCountryCode)\(national)")
-            step = .code
+            invite = try await communityService.invitePreview(code: code)
+            inviteCode = code
+            step = .account
         }
     }
 
-    func verifyCode() async {
-        guard canVerify, let national = nationalNumber else { return }
+    func createAccount() async {
+        guard canSubmitAccount, let invite else { return }
         await run {
-            let existing = try await communityService.verifyPhoneCode(phone: "+\(Self.usCountryCode)\(national)", code: code)
-            profile = existing
-            step = existing.map(Self.step(for:)) ?? .profile
+            show(try await communityService.signUp(inviteCode: invite.code, email: email.normalizedEmail, password: password))
         }
+    }
+
+    func chooseSignIn() {
+        error = nil
+        step = .signIn
+    }
+
+    func signIn() async {
+        guard canSubmitAccount else { return }
+        await run {
+            show(try await authService.signIn(email: email.normalizedEmail, password: password))
+        }
+    }
+
+    func checkVerification() async {
+        await run {
+            let result = try await authService.checkEmailVerification()
+            guard result != .needsEmailVerification else { throw CommunityError.auth(.notVerifiedYet) }
+            show(result)
+        }
+    }
+
+    func resendVerificationEmail() async {
+        await run { try await authService.resendVerificationEmail() }
     }
 
     func saveProfile() async {
-        guard canSaveProfile else { return }
+        guard canSaveProfile, let invite else { return }
         await run {
-            let saved = try await communityService.completeCommunityProfile(
-                firstName: firstName.trimmingCharacters(in: .whitespacesAndNewlines),
-                lastInitial: lastInitial
+            profile = try await communityService.completeCommunityProfile(
+                inviteCode: invite.code, firstName: trimmedFirstName, lastInitial: lastInitial
             )
-            profile = saved
-            step = .identity
-        }
-    }
-
-    func completeIdentityCheck(_ result: IdentityCheckResult) async {
-        await run {
-            let updated = try await communityService.completeIdentityCheck(result: result)
-            profile = updated
-            step = Self.step(for: updated)
+            step = .pending
         }
     }
 
     func checkStatus() async {
         await run {
-            let updated = try await communityService.refreshIdentityStatus()
+            let updated = try await communityService.refreshApprovalStatus()
             profile = updated
             step = Self.step(for: updated)
         }
     }
 
-    func retryIdentityCheck() {
-        step = .identity
+    private func show(_ result: SignInResult) {
+        switch result {
+        case .needsEmailVerification:
+            step = .checkInbox
+        case .signedIn(nil) where invite == nil:
+            // Signed in from the sign-in step, but never finished joining.
+            step = .invite
+            error = .finishJoining
+        case .signedIn(nil):
+            step = .profile
+        case .signedIn(let existing?):
+            profile = existing
+            step = Self.step(for: existing)
+        }
     }
 
     private func run(_ work: () async throws -> Void) async {
@@ -131,16 +154,19 @@ final class CommunityVerifyViewModel: ObservableObject {
             error = communityError
         } catch {
             Logger.auth.error("Community sign-up step failed: \(error.localizedDescription, privacy: .private)")
-            self.error = .invalidCode
+            self.error = .auth(AuthError(error))
         }
+    }
+
+    private var trimmedFirstName: String {
+        firstName.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private static func step(for profile: Profile) -> Step {
         switch profile.verification {
         case .community, .student: .verified
-        case .pending: .pending
+        case .pending, .unverified: .pending
         case .failed: .failed
-        case .unverified: .identity
         }
     }
 }

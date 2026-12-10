@@ -24,10 +24,10 @@ describe('creating a listing', () => {
     await assertSucceeds(setDoc(doc(jordan(), 'listings', 'listing-new'), free));
   });
 
-  test('a listing starts active, campus only, on the owner\'s campus', async () => {
+  test('a listing starts active, on the owner\'s campus, shared or not', async () => {
     await assertFails(createAsJordan({ status: 'reserved' }));
-    await assertFails(createAsJordan({ visibility: 'campus_plus_community' }));
     await assertFails(createAsJordan({ campus_id: ids.southport }));
+    await assertFails(createAsJordan({ visibility: 'everyone' }));
   });
 
   test('nobody creates a listing owned by someone else', async () => {

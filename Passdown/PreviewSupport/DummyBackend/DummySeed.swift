@@ -7,7 +7,7 @@ struct DummySeed {
     let campus: Campus
     let profiles: [Profile]
     let emails: [String: UUID]
-    let phones: [String: UUID]
+    let invites: [DummyInvite]
     let listings: [Listing]
     let photoURLs: [String: URL]
     let offers: [Offer]
@@ -22,8 +22,9 @@ struct DummySeed {
         DummySeed(
             campus: campus,
             profiles: Cast.all,
-            emails: Dictionary(uniqueKeysWithValues: Cast.students.map { ("\($0.firstName.lowercased())@\(campusDomain)", $0.id) }),
-            phones: [Cast.lindaPhone: Cast.linda.id],
+            emails: Dictionary(uniqueKeysWithValues: Cast.students.map { ("\($0.firstName.lowercased())@\(campusDomain)", $0.id) })
+                .merging([Cast.lindaEmail: Cast.linda.id]) { campus, _ in campus },
+            invites: [DummyInvite(code: Invites.open, inviterID: Cast.jordan.id, campusID: PreviewData.campusID, createdAt: now - 86_400)],
             listings: Listings.make(now: now),
             photoURLs: Photos.urlsByPath,
             offers: Offers.make(now: now),
@@ -77,7 +78,7 @@ extension DummySeed {
         static let students = [jordan, marcus, sam, chris, priya, noah, ella, ava]
         static let all = students + [linda]
 
-        /// A verified community member, signed in by phone.
+        /// An approved community member, invited by Jordan.
         static let linda = Profile(
             id: uuid("33333333-3333-4333-8333-000000000009"),
             campusID: PreviewData.campusID,
@@ -87,7 +88,7 @@ extension DummySeed {
             classYear: nil,
             verification: .community
         )
-        static let lindaPhone = "+15550142186"
+        static let lindaEmail = "linda@example.com"
 
         private static func student(_ number: Int, _ firstName: String, _ lastInitial: String, _ classYear: Int) -> Profile {
             Profile(
@@ -329,4 +330,28 @@ extension DummySeed {
             ]
         }
     }
+}
+
+extension DummySeed {
+    enum Invites {
+        /// Jordan's unused invite, for trying the community sign-up.
+        static let open = "PASSDWN234"
+    }
+}
+
+/// An invite as the dummy backend stores it.
+struct DummyInvite: Sendable {
+    let code: String
+    let inviterID: UUID
+    let campusID: UUID
+    let createdAt: Date
+    var redeemedBy: UUID?
+
+    var expiresAt: Date { createdAt + Invite.lifetime }
+}
+
+struct DummyInviteQuota: Sendable {
+    let year: Int
+    let month: Int
+    var count: Int
 }

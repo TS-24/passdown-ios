@@ -21,6 +21,14 @@ struct FirebaseCampusService: CampusServiceProtocol, @unchecked Sendable {
         return snapshot.documents.first.flatMap { UUID(uuidString: $0.documentID) }
     }
 
+    /// Which listings the signed-in person may query, from their profile.
+    func listingScope() async throws -> ListingScope {
+        guard let uid = auth.currentUser?.uid else { throw FirebaseServiceError.notSignedIn }
+        let profile = try await firestore.document("profiles/\(uid)").getDocument()
+        guard let campusID = profile.get("campus_id") as? String else { throw FirebaseServiceError.missingProfile }
+        return ListingScope(campusID: campusID, sharedOnly: profile.get("role") as? String == Profile.Role.community.rawValue)
+    }
+
     /// The signed-in student's campus, from their profile.
     func campusID() async throws -> String {
         guard let uid = auth.currentUser?.uid else { throw FirebaseServiceError.notSignedIn }
@@ -42,5 +50,18 @@ struct FirebaseCampusService: CampusServiceProtocol, @unchecked Sendable {
         let areas = try await firestore.collection("campuses/\(campusID)/areas").order(by: "name").getDocuments()
         let areaFields = areas.documents.map { $0.data().merging(["id": $0.documentID]) { _, id in id } }
         return try campus.decoded(as: Campus.self, replacing: ["id": campus.documentID, "campus_areas": areaFields])
+    }
+}
+
+/// A campus's listings, narrowed for community members to the ones shared with them.
+struct ListingScope: Sendable {
+    let campusID: String
+    let sharedOnly: Bool
+
+    /// The rules only answer a community member's query that filters on visibility.
+    func apply(to query: Query) -> Query {
+        let campusListings = query.whereField("campus_id", isEqualTo: campusID)
+        guard sharedOnly else { return campusListings }
+        return campusListings.whereField("visibility", isEqualTo: ListingVisibility.campusPlusCommunity.rawValue)
     }
 }

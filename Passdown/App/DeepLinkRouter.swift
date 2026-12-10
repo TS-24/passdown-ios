@@ -24,6 +24,13 @@ extension Route {
 enum DeepLinkRouter {
     static let scheme = "passdown"
 
+    /// `passdown://invite/<code>`, from a student's invite.
+    static func inviteCode(from url: URL) -> String? {
+        guard url.scheme == scheme, url.host() == "invite", url.pathComponents.count == 2 else { return nil }
+        let code = Invite.normalizedCode(url.pathComponents[1])
+        return Invite.isWellFormed(code) ? code : nil
+    }
+
     /// `passdown://<kind>/<id>`, where kind is offer-board, offer, chat, listing, or saved-search.
     static func route(from url: URL) -> Route? {
         guard url.scheme == scheme, let kind = url.host(), url.pathComponents.count == 2,
@@ -44,9 +51,20 @@ enum DeepLinkRouter {
 @Observable
 final class NavigationRouter {
     private(set) var pendingRoute: Route?
+    /// An invite link opened while signed out, for sign-up to start with.
+    private(set) var pendingInviteCode: String?
 
     func open(_ route: Route) {
         pendingRoute = route
+    }
+
+    func openInvite(code: String) {
+        pendingInviteCode = code
+    }
+
+    func consumeInviteCode() -> String? {
+        defer { pendingInviteCode = nil }
+        return pendingInviteCode
     }
 
     /// The tab that shows a route clears it once pushed.

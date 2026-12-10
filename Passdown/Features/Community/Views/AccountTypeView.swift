@@ -20,8 +20,8 @@ struct AccountTypeView: View {
                         .foregroundStyle(Color.muted)
                 }
                 AccountChoiceRow(systemImage: "person.crop.circle", tint: .brand, softTint: .brandSoft, title: "I'm a student", subtitle: "List, claim, sell, and trade on campus", action: onStudent)
-                AccountChoiceRow(systemImage: "house", tint: .trust, softTint: .trustSoft, title: "I'm a community member", subtitle: "Browse shared listings, claim, or offer cash", action: onCommunity)
-                NoticeCard(kind: .info, message: "Community members must verify before they can offer or message. They can't list or trade their own items yet.")
+                AccountChoiceRow(systemImage: "house", tint: .trust, softTint: .trustSoft, title: "I'm a community member", subtitle: "Join with an invite from a student", action: onCommunity)
+                NoticeCard(kind: .info, message: "Community members join with a student's invite, and a Passdown moderator approves each one. They can claim or offer cash on listings students share, but can't list.")
             }
             .padding(Spacing.md)
         }

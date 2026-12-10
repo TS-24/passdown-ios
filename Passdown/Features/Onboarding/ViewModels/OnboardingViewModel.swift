@@ -29,6 +29,8 @@ final class OnboardingViewModel: ObservableObject {
     @Published private(set) var profile: Profile?
     /// Where the last reset link went, if that email has an account.
     @Published private(set) var passwordResetEmail: String?
+    /// From an invite link, for the community path to start with.
+    @Published private(set) var inviteCode = ""
 
     private let authService: AuthServiceProtocol
     private let profileService: ProfileServiceProtocol
@@ -41,11 +43,11 @@ final class OnboardingViewModel: ObservableObject {
     }
 
     var normalizedEmail: String {
-        email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        email.normalizedEmail
     }
 
     var isEmailValid: Bool {
-        normalizedEmail.wholeMatch(of: /[^\s@]+@[^\s@]+\.[^\s@]{2,}/) != nil
+        normalizedEmail.isPlausibleEmail
     }
 
     var canSignIn: Bool {
@@ -79,6 +81,12 @@ final class OnboardingViewModel: ObservableObject {
 
     func chooseCommunity() {
         path.append(.community)
+    }
+
+    /// An invite link skips straight to joining as a community member.
+    func openInvite(code: String) {
+        inviteCode = code
+        path = [.accountType, .community]
     }
 
     func signIn() async {

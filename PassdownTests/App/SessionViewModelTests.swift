@@ -15,7 +15,7 @@ struct SessionViewModelTests {
         )
 
         await viewModel.restore()
-        #expect(viewModel.state == .needsIdentity(pending))
+        #expect(viewModel.state == .awaitingApproval(pending))
 
         viewModel.didSignIn(DummySeed.Cast.linda)
         #expect(viewModel.state == .signedIn(DummySeed.Cast.linda))

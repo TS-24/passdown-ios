@@ -45,14 +45,16 @@ struct FirebasePublicProfileService: PublicProfileServiceProtocol, @unchecked Se
             .count.intValue
     }
 
+    /// Community members count only the listings shared with them, the ones the rules let them query.
     private func passedDownCount(uid: String, campusID: String) async throws -> Int {
-        let snapshot = try await firestore.collection("listings")
+        var query = firestore.collection("listings")
             .whereField("owner_id", isEqualTo: uid)
             .whereField("campus_id", isEqualTo: campusID)
             .whereField("status", isEqualTo: ListingStatus.passedDown.rawValue)
-            .count
-            .getAggregation(source: .server)
-        return snapshot.count.intValue
+        if try await campuses.listingScope().sharedOnly {
+            query = query.whereField("visibility", isEqualTo: ListingVisibility.campusPlusCommunity.rawValue)
+        }
+        return try await query.count.getAggregation(source: .server).count.intValue
     }
 
     private func ratings(of uid: String, campusID: String) async throws -> (average: Double?, count: Int) {
