@@ -33,12 +33,12 @@ final class SearchViewModel: ObservableObject {
         self.now = now
     }
 
-    /// Keeps this query so new matches get counted and, with alerts on, pushed.
+    /// Keeps these words so new matches get counted on Saved searches.
     func saveSearch() async {
         guard let savedSearchService, !isSaved, !trimmedQuery.isEmpty else { return }
         saveFailure = nil
         do {
-            _ = try await savedSearchService.saveSearch(query: trimmedQuery)
+            _ = try await savedSearchService.saveSearch(FeedRequest(query: trimmedQuery))
             isSaved = true
         } catch {
             Logger.network.error("Saving the search failed: \(error.localizedDescription, privacy: .private)")

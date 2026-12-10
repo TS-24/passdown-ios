@@ -49,7 +49,7 @@ struct BackendNotBuiltService: FeedServiceProtocol, PublicProfileServiceProtocol
     func tradeMatches(for listingID: UUID) async throws -> [TradeMatch] { throw BackendError.notBuiltYet }
 
     func savedSearches() async throws -> [SavedSearch] { throw BackendError.notBuiltYet }
-    func saveSearch(query: String) async throws -> SavedSearch { throw BackendError.notBuiltYet }
+    func saveSearch(_ request: FeedRequest) async throws -> SavedSearch { throw BackendError.notBuiltYet }
     func deleteSavedSearch(id: UUID) async throws { throw BackendError.notBuiltYet }
     func markSeen(id: UUID) async throws { throw BackendError.notBuiltYet }
     func deleteAccount() async throws { throw BackendError.notBuiltYet }

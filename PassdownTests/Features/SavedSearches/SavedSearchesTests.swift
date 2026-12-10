@@ -24,20 +24,20 @@ struct SavedSearchesViewModelTests {
         #expect(try await backend.savedSearches().count == 1)
     }
 
-    @Test func tapRerunsStoredQuery() async throws {
+    @Test func rerunClearsTheNewMatchCount() async throws {
         let backend = DummyBackend()
         let viewModel = SavedSearchesViewModel(savedSearchService: backend)
         await viewModel.load()
         let furniture = try #require(viewModel.searches.first { $0.newMatchCount > 0 })
 
-        let query = await viewModel.rerun(furniture)
+        await viewModel.rerun(furniture)
 
-        #expect(query == "free or cheap furniture")
+        #expect(furniture.request == FeedRequest(filters: FeedFilters(category: .furniture, maxPrice: 20)))
         #expect(viewModel.searches.first { $0.id == furniture.id }?.newMatchCount == 0)
     }
 }
 
-/// The dummy backend's stand-in for the `saved-search-alerts` function and `delete_account`.
+/// Dummy mode counts a saved search's new matches as listings are posted.
 struct DummyBackendSavedSearchTests {
     private func signIn(_ backend: DummyBackend, as name: String) async throws {
         _ = try await backend.signIn(email: "\(name)@\(DummySeed.campusDomain)", password: "password")
@@ -55,10 +55,10 @@ struct DummyBackendSavedSearchTests {
     }
 
     private func furnitureCount(_ backend: DummyBackend, for userID: UUID = PreviewData.jordan.id) async -> Int? {
-        await backend.savedSearches.first { $0.userID == userID && $0.query == "free or cheap furniture" }?.newMatchCount
+        await backend.savedSearches.first { $0.userID == userID && $0.filters.category == .furniture }?.newMatchCount
     }
 
-    @Test func matchesFreeFurnitureIntent() async throws {
+    @Test func countsNewListingsThatMatchTheWordsAndFilters() async throws {
         let backend = DummyBackend()
         let before = await furnitureCount(backend)
 
@@ -67,7 +67,7 @@ struct DummyBackendSavedSearchTests {
         #expect(await furnitureCount(backend) == (before ?? 0) + 1)
     }
 
-    @Test func priceCeilingExcludesExpensiveAndOtherCategories() async throws {
+    @Test func otherCategoriesDoNotCount() async throws {
         let backend = DummyBackend()
         let before = await furnitureCount(backend)
 
@@ -96,7 +96,7 @@ struct DummyBackendSavedSearchTests {
     @Test func respectsCampusOnlyForCommunity() async throws {
         let backend = DummyBackend()
         _ = try await backend.verifyPhoneCode(phone: DummySeed.Cast.lindaPhone, code: "123456")
-        let saved = try await backend.saveSearch(query: "free or cheap furniture")
+        let saved = try await backend.saveSearch(FeedRequest(filters: FeedFilters(category: .furniture, maxPrice: 20)))
 
         try await postListing(backend, as: "chris", title: "Campus-only stool", options: [.free], category: .furniture)
         #expect(await backend.savedSearches.first { $0.id == saved.id }?.newMatchCount == 0)

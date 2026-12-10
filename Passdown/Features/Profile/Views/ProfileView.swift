@@ -99,6 +99,7 @@ struct ProfileView: View {
             .navigationDestination(for: SavedSearchesRoute.self) { _ in
                 SavedSearchesView(
                     viewModel: SavedSearchesViewModel(savedSearchService: services.savedSearches),
+                    viewerID: viewer.id,
                     services: services
                 )
             }

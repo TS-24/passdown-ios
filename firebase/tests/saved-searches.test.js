@@ -15,10 +15,11 @@ const marcus = () => signedIn(testEnv, ids.marcus, 'marcus@northlake.edu');
 function savedSearch(overrides = {}) {
   return {
     user_id: ids.jordan,
-    query_text: 'free or cheap furniture',
-    intent: { categories: ['furniture'], max_price_dollars: 20 },
-    last_checked_at: serverTimestamp(),
+    query: 'lamp',
+    filters: { category: 'furniture', max_price: 20 },
     new_match_count: 0,
+    created_at: serverTimestamp(),
+    last_checked_at: serverTimestamp(),
     ...overrides,
   };
 }
@@ -40,5 +41,21 @@ describe('saved searches', () => {
   test('a saved search cannot be handed to someone else', async () => {
     await arrange(testEnv, (db) => setDoc(doc(db, 'saved_searches', 'search-1'), savedSearch()));
     await assertFails(updateDoc(doc(jordan(), 'saved_searches', 'search-1'), { user_id: ids.marcus }));
+  });
+
+  test('a saved search keeps only its words, filters, and match count', async () => {
+    await assertFails(setDoc(doc(jordan(), 'saved_searches', 's-extra'), savedSearch({ alerts: true })));
+    await assertFails(setDoc(doc(jordan(), 'saved_searches', 's-category'), savedSearch({ filters: { category: 'cars' } })));
+    await assertFails(setDoc(doc(jordan(), 'saved_searches', 's-price'), savedSearch({ filters: { max_price: -1 } })));
+    await assertFails(setDoc(doc(jordan(), 'saved_searches', 's-filter'), savedSearch({ filters: { color: 'red' } })));
+    await assertFails(setDoc(doc(jordan(), 'saved_searches', 's-count'), savedSearch({ new_match_count: 5 })));
+    await assertSucceeds(setDoc(doc(jordan(), 'saved_searches', 's-words'), savedSearch({ filters: {} })));
+  });
+
+  test('only the match count and last check change after saving', async () => {
+    await arrange(testEnv, (db) => setDoc(doc(db, 'saved_searches', 'search-1'), savedSearch()));
+    await assertSucceeds(updateDoc(doc(jordan(), 'saved_searches', 'search-1'), { new_match_count: 2, last_checked_at: serverTimestamp() }));
+    await assertFails(updateDoc(doc(jordan(), 'saved_searches', 'search-1'), { query: 'rug' }));
+    await assertFails(updateDoc(doc(jordan(), 'saved_searches', 'search-1'), { new_match_count: -1 }));
   });
 });

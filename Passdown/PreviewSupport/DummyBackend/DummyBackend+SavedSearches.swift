@@ -1,15 +1,17 @@
 import Foundation
 
-/// Saved searches (owner only), the plan's `saved-search-alerts` matching, and `delete_account`.
+/// Saved searches (owner only), counted as listings are posted, and account deletion.
 extension DummyBackend: SavedSearchServiceProtocol {
     func savedSearches() async throws -> [SavedSearch] {
         let owner = try requireCurrentUser()
         return savedSearches.filter { $0.userID == owner.id }.sorted { $0.createdAt > $1.createdAt }
     }
 
-    func saveSearch(query: String) async throws -> SavedSearch {
+    func saveSearch(_ request: FeedRequest) async throws -> SavedSearch {
         let owner = try requireCurrentUser()
-        let search = SavedSearch(id: UUID(), userID: owner.id, query: query, newMatchCount: 0, createdAt: .now)
+        let search = SavedSearch(
+            id: UUID(), userID: owner.id, query: request.query, filters: request.filters, newMatchCount: 0, createdAt: .now, lastCheckedAt: .now
+        )
         savedSearches.append(search)
         return search
     }
@@ -41,13 +43,13 @@ extension DummyBackend: SavedSearchServiceProtocol {
         currentUserID = nil
     }
 
-    /// A deterministic match per saved search, no AI call per listing: cheap, predictable, testable.
+    /// The same match Discover runs for the saved words and filters.
     func countNewMatches(for listing: Listing) {
         for index in savedSearches.indices {
             let search = savedSearches[index]
             guard search.userID != listing.ownerID, let watcher = profiles[search.userID], !deletedUserIDs.contains(watcher.id),
                   isVisible(listing, to: watcher), !isBlocked(listing.ownerID, from: watcher.id) else { continue }
-            if DummySearchEngine.matches(listing, intent: DummySearchEngine.parse(search.query, campus: campus)) {
+            if search.request.matches(listing) {
                 savedSearches[index].newMatchCount += 1
             }
         }

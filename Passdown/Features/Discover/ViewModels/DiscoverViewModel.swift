@@ -27,20 +27,31 @@ final class DiscoverViewModel: ObservableObject {
     @Published private(set) var loadState: LoadState = .loading
     @Published private(set) var isLoadingMore = false
     @Published private(set) var campus: Campus?
+    /// The search Save search kept last, so the button reads "Saved" until the search changes.
+    @Published private(set) var savedRequest: FeedRequest?
+    @Published var saveSearchFailure: FailureReason?
 
     /// The reload a filter or search change started; a newer change cancels it.
     private(set) var pendingLoad: Task<Void, Never>?
     private var nextCursor: FeedCursor?
     private let feedService: FeedServiceProtocol
     private let campusService: CampusServiceProtocol
+    private let savedSearchService: SavedSearchServiceProtocol
     private let searchDebounce: Duration
     let viewerID: UUID
 
-    init(feedService: FeedServiceProtocol, campusService: CampusServiceProtocol, viewerID: UUID, searchDebounce: Duration = .milliseconds(300)) {
+    /// `request` starts the feed already searched, as a saved search runs again.
+    init(
+        feedService: FeedServiceProtocol, campusService: CampusServiceProtocol, savedSearchService: SavedSearchServiceProtocol,
+        viewerID: UUID, request: FeedRequest = FeedRequest(), searchDebounce: Duration = .milliseconds(300)
+    ) {
         self.feedService = feedService
         self.campusService = campusService
+        self.savedSearchService = savedSearchService
         self.viewerID = viewerID
         self.searchDebounce = searchDebounce
+        _filters = Published(initialValue: request.filters)
+        _searchText = Published(initialValue: request.query)
     }
 
     var hasMore: Bool { nextCursor != nil }
@@ -49,12 +60,33 @@ final class DiscoverViewModel: ObservableObject {
         !trimmedQuery.isEmpty || !filters.isEmpty
     }
 
+    var isCurrentSearchSaved: Bool {
+        savedRequest == currentRequest
+    }
+
+    private var currentRequest: FeedRequest {
+        FeedRequest(filters: filters, query: trimmedQuery)
+    }
+
+    func saveSearch() async {
+        guard isSearching, !isCurrentSearchSaved else { return }
+        let request = currentRequest
+        saveSearchFailure = nil
+        do {
+            _ = try await savedSearchService.saveSearch(request)
+            savedRequest = request
+        } catch {
+            Logger.network.error("Saving the search failed: \(error.localizedDescription, privacy: .private)")
+            saveSearchFailure = FailureReason(error)
+        }
+    }
+
     /// First page for the current filter and search, replacing what's shown.
     func load() async {
         if items.isEmpty { loadState = .loading }
         await loadCampusIfNeeded()
         do {
-            let page = try await feedService.feed(FeedRequest(filters: filters, query: trimmedQuery))
+            let page = try await feedService.feed(currentRequest)
             guard !Task.isCancelled else { return }
             items = page.items
             nextCursor = page.nextCursor
