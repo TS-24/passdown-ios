@@ -11,7 +11,8 @@ extension View {
                     viewerRole: viewer.role,
                     feedService: services.feed,
                     offerService: services.offers,
-                    campusService: services.campus
+                    campusService: services.campus,
+                    listingService: services.listing
                 ),
                 services: services
             )
@@ -46,7 +47,7 @@ private struct RouteDestination: View {
                 ListingDetailView(
                     viewModel: ListingDetailViewModel(
                         item: item, viewerID: viewer.id, viewerRole: viewer.role, feedService: services.feed, offerService: services.offers,
-                        campusService: services.campus
+                        campusService: services.campus, listingService: services.listing
                     ),
                     services: services
                 )

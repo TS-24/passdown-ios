@@ -10,8 +10,19 @@ struct ListingDetailViewModelTests {
             viewerID: PreviewData.jordan.id,
             feedService: backend,
             offerService: backend,
-            campusService: backend
+            campusService: backend,
+            listingService: backend
         )
+    }
+
+    /// The feed brings only the cover; the rest arrive when the listing opens.
+    @Test func refreshLoadsEveryPhotoInOrder() async throws {
+        let viewModel = try await makeViewModel(DummySeed.Listings.chairID, backend: DummyBackend())
+        #expect(viewModel.photoURLs.count == 1)
+
+        await viewModel.refresh()
+
+        #expect(viewModel.photoURLs == [DummySeed.Photos.chair, DummySeed.Photos.room].compactMap { DummySeed.Photos.urlsByPath[$0] })
     }
 
     @Test func claimSendsRequestToSeller() async throws {

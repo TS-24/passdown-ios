@@ -105,7 +105,12 @@ struct Listing: Codable, Identifiable, Sendable, Hashable {
     }
 
     var coverPhotoPath: String? {
-        photos.min { $0.position < $1.position }?.storagePath
+        orderedPhotoPaths.first
+    }
+
+    /// In the order the seller arranged them.
+    var orderedPhotoPaths: [String] {
+        photos.sorted { $0.position < $1.position }.map(\.storagePath)
     }
 
     /// Listings past "available until" are expired without any status change on the server.

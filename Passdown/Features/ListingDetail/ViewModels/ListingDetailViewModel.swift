@@ -7,6 +7,8 @@ import OSLog
 final class ListingDetailViewModel: ObservableObject {
     @Published private(set) var item: FeedListing
     @Published private(set) var campus: Campus?
+    /// Starts with the feed's cover; `refresh()` brings the rest.
+    @Published private(set) var photoURLs: [URL]
     /// The viewer's own pending or accepted offer, claim, or buy request on this listing.
     @Published private(set) var myOffer: OfferSummary?
     @Published private(set) var isSendingRequest = false
@@ -17,6 +19,7 @@ final class ListingDetailViewModel: ObservableObject {
     private let feedService: FeedServiceProtocol
     private let offerService: OfferServiceProtocol
     private let campusService: CampusServiceProtocol
+    private let listingService: ListingServiceProtocol
     private let now: () -> Date
 
     init(
@@ -27,6 +30,7 @@ final class ListingDetailViewModel: ObservableObject {
         feedService: FeedServiceProtocol,
         offerService: OfferServiceProtocol,
         campusService: CampusServiceProtocol,
+        listingService: ListingServiceProtocol,
         now: @escaping () -> Date = Date.init
     ) {
         self.item = item
@@ -36,6 +40,8 @@ final class ListingDetailViewModel: ObservableObject {
         self.feedService = feedService
         self.offerService = offerService
         self.campusService = campusService
+        self.listingService = listingService
+        photoURLs = item.coverPhotoURL.map { [$0] } ?? []
         self.now = now
     }
 
@@ -100,6 +106,7 @@ final class ListingDetailViewModel: ObservableObject {
 
     /// Picks up changes made elsewhere (a new offer, a reservation) when the screen reappears.
     func refresh() async {
+        await loadPhotos()
         do {
             item = try await feedService.listing(id: listing.id)
             if campus == nil {
@@ -110,6 +117,18 @@ final class ListingDetailViewModel: ObservableObject {
                 .first { $0.offer.bidderID == viewerID && [.pending, .accepted].contains($0.offer.status) }
         } catch {
             Logger.network.error("Refreshing the listing failed: \(error.localizedDescription, privacy: .private)")
+        }
+    }
+
+    /// Once per screen: live photos are downloaded from Firestore.
+    private func loadPhotos() async {
+        let paths = listing.orderedPhotoPaths
+        guard photoURLs.count < paths.count else { return }
+        do {
+            let urls = try await listingService.photoURLs(for: paths)
+            photoURLs = paths.compactMap { urls[$0] }
+        } catch {
+            Logger.network.error("Loading the listing's photos failed: \(error.localizedDescription, privacy: .private)")
         }
     }
 

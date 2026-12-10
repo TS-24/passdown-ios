@@ -29,6 +29,28 @@ final class BrowseUITests: DummyDataUITestCase {
         snapshot("public-profile")
     }
 
+    /// Every photo shows on the listing: swipe through them, then tap one to see it full screen.
+    @MainActor
+    func testSwipeThroughListingPhotos() throws {
+        let app = launchApp()
+        app.buttons["Category"].tap()
+        app.buttons["Furniture"].tap()
+        let chair = element(app, containing: "Rolling desk chair")
+        XCTAssertTrue(chair.waitForExistence(timeout: 5))
+        chair.tap()
+
+        let first = app.buttons["Photo 1 of 2"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        first.swipeLeft()
+        let second = app.buttons["Photo 2 of 2"]
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+        second.tap()
+        XCTAssertTrue(app.navigationBars["2 of 2"].waitForExistence(timeout: 5))
+        snapshot("photo-gallery")
+        app.buttons["Close"].tap()
+        XCTAssertTrue(second.waitForExistence(timeout: 5))
+    }
+
     @MainActor
     func testKeywordSearchAndActionsPerOption() throws {
         let app = launchApp()
