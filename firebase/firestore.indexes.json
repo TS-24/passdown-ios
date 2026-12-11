@@ -59,6 +59,15 @@
         { "fieldPath": "participant_ids", "arrayConfig": "CONTAINS" },
         { "fieldPath": "updated_at", "order": "DESCENDING" }
       ]
+    },
+    {
+      "collectionGroup": "ratings",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "campus_id", "order": "ASCENDING" },
+        { "fieldPath": "ratee_id", "order": "ASCENDING" },
+        { "fieldPath": "stars", "order": "ASCENDING" }
+      ]
     }
   ],
   "fieldOverrides": []
